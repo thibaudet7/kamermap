@@ -283,6 +283,41 @@ Les chefferies affichent un emoji 🏛️ au lieu d'un cercle + label orange bol
   - Accès réservé aux administrateurs connectés avec OTP, sauf si le secret `SH_PUBLIC=true` est défini.
   - Secrets à créer dans Supabase (Edge Functions > Secrets) : `SH_CLIENT_ID`, `SH_CLIENT_SECRET`.
 
+### v8.6 (14 déc 2026) — attributs et fiche des routes
+- **API Supabase** : « Max rows » passé de 1 000 à 15 000 (Settings > API), pour que les tuiles denses ne soient plus tronquées.
+- **Nouvelles colonnes de `road_cameroun`** :
+  - `etat` : bon, moyen, mauvais, très mauvais, impraticable, en travaux ;
+  - `etat_date` : date du constat ;
+  - `revetement` : bitume, béton, pavés, latérite, terre, gravier, sable ;
+  - `largeur_m` ;
+  - `description` (2 000 caractères au maximum) ;
+  - `lastupdate`.
+  Les listes de valeurs sont contrôlées par des contraintes CHECK.
+- **`km_attr_fields`** : description des champs affichés et modifiables par couche (libellé, type, liste de valeurs, ordre). Les routes reprennent aussi les attributs existants : numéro (`ref`), sens (`oneway` B/F), vitesse maximale, pont, tunnel. Pour ajouter un champ à une autre couche : créer la colonne, puis une ligne dans cette table.
+- **`km_feature_info(tbl, fid, with_geom)`** : fiche d'un objet (nom, type, champs avec leurs valeurs, longueur ou surface, date de mise à jour). Accessible en lecture publique.
+- **`km_save_feature(…, fattrs jsonb)`** : enregistre aussi les attributs, seulement les champs décrits et modifiables. Les appels à 5 paramètres restent valides.
+- **Web et mobile** : toucher une route ouvre sa fiche (état en couleur, revêtement, largeur, description, longueur). En mode Modifier ou Ajouter, la rubrique « Informations » du formulaire permet de saisir ces champs (listes, date, nombres, texte).
+
+### v8.6.1 (14 déc 2026) — correctif : clic sur les routes
+- **Cause** : Leaflet considère un polygone comme touché partout à l'intérieur, même sans remplissage. Les limites des régions et des arrondissements, affichées au-dessus des routes, captaient donc tous les clics : une popup « Centre » s'ouvrait au lieu de la fiche de la route.
+- **Correctif** (`layerHit`) : un polygone sans remplissage ne réagit plus que sur son contour. La zone cliquable est élargie de 5 px autour des lignes (`L.Canvas` `tolerance: 5`), pour que les routes fines restent faciles à toucher.
+
+## v8.7 — Catégories routières camerounaises, largeur, surbrillance (14/12/2026)
+
+- **Colonne `classe`** (road_cameroun) : catégorie administrative du décret n° 2017/144 du 20 avril 2017 portant nomenclature routière — `autoroute`, `nationale`, `regionale`, `communale` (CHECK). Pré-remplie uniquement d'après le numéro de route (`ref`) : A… → autoroute (8), N…/RN… → nationale (2 467), P… (anciennes provinciales), D… (anciennes départementales) et R0xxx → régionale (2 560). Les 296 089 autres tronçons restent vides ; la fiche affiche alors la catégorie *estimée d'après le type*, en grisé. Champ éditable par l'administrateur (web et mobile).
+- **Équivalences des types** : trunk → Route nationale ; primary → Route régionale principale ; secondary → Route régionale ; tertiary → Route communale principale ; unclassified → Route communale ; residential → Voirie urbaine (rue) ; track → Piste rurale. Légende mise à jour.
+- **Fiche** : Catégorie, État, Revêtement et Largeur toujours affichés (« Non renseigné(e) » en grisé).
+- **Surbrillance** : le tronçon cliqué est surligné en bleu (halo + axe) sur toute sa longueur, à partir de sa géométrie complète (`km_feature_info` avec `with_geom`). Elle disparaît à la fermeture de la fiche. Web : pane pEdit ; mobile : couche Polyline pendant que la fiche est ouverte.
+- À noter : les préfixes X et F des numéros existants n'ont pas été classés (signification à confirmer).
+
+## v8.8 — Bilinguisme français / anglais (14/12/2026)
+
+- **Dictionnaire unique** : `i18n/fr_en.py` (≈ 375 entrées, interface + libellés venant de la base : champs de la fiche, états, revêtements…). Les clés avec `{}` sont des modèles à parties variables. `python3 i18n/build.py index.html <app>/lib/i18n_data.dart` régénère le dictionnaire du web et du mobile après toute modification.
+- **Web** : bouton FR/EN sous le bouton d'administration ; choix mémorisé (localStorage `km_lang`), sinon langue du navigateur (anglais si le navigateur est en anglais, français sinon). Le code reste écrit en français : un traducteur à la volée remplace chaque texte affiché (texte, title, placeholder) ; retour au français sans rechargement. Les noms de lieux et de rues, les descriptions saisies et les étiquettes de la carte ne sont jamais traduits. Dates et nombres au format de la langue (1,58 km / 1.58 km ; 1:4 256 / 1:4,256).
+- **Mobile** : `lib/i18n.dart` (`tr`, `trf`, `setLang`, `loadLang`) ; bouton FR/EN sous le bouton d'administration ; choix enregistré dans le téléphone, sinon langue du système. Le changement redessine toute l'application sans perdre la position de la carte.
+- Test web (anglais) : aucun texte français restant à l'écran hormis les noms et les données saisies ; aller-retour FR → EN → FR vérifié.
+- Pour ajouter un texte : l'écrire en français dans le code (mobile : l'entourer de `tr()` ou `trf()`), l'ajouter avec sa traduction dans `fr_en.py`, puis lancer `build.py`.
+
 ## 4. Points à tester / améliorer (prochaines sessions)
 
 ### Performance
