@@ -1,0 +1,1283 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>KamerMap</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🇨🇲</text></svg>">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<link rel="stylesheet" href="https://unpkg.com/@geoman-io/leaflet-geoman-free@2.18.3/dist/leaflet-geoman.css"/>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#f5f5f0;--sf:#fff;--sf2:#f0efea;--bd:#ddd9d0;--tx:#1a1a1a;--tx2:#666;--ac:#2563eb;--r:12px;--sh:0 2px 12px rgba(0,0,0,.08)}
+html,body{height:100%;font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--tx);overflow:hidden}
+#map{width:100%;height:100%;position:absolute;top:0;left:0;z-index:1;background:#e8e4d8}
+
+.sbox{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:1000;width:min(420px,calc(100% - 130px))}
+.sbar{display:flex;align-items:center;gap:8px;background:var(--sf);border:1px solid var(--bd);border-radius:50px;padding:9px 18px;box-shadow:var(--sh)}
+.sbar:focus-within{box-shadow:0 4px 20px rgba(37,99,235,.12)}
+.sbar svg{flex-shrink:0;color:var(--tx2)}.sbar input{flex:1;border:none;background:none;color:var(--tx);font-size:14px;outline:none;font-family:inherit}
+.sbar input::placeholder{color:#aaa}
+#cx{cursor:pointer;display:none;opacity:.4}#cx:hover{opacity:.8}
+.sres{position:absolute;top:calc(100% + 6px);left:0;right:0;background:var(--sf);border:1px solid var(--bd);border-radius:var(--r);box-shadow:var(--sh);max-height:360px;overflow-y:auto;display:none}
+.sres.on{display:block}
+.sr{padding:10px 14px;cursor:pointer;display:flex;align-items:center;gap:10px;border-bottom:1px solid #f0f0ea;font-size:13px}
+.sr:last-child{border-bottom:none}.sr:hover,.sr.sel{background:#f7f7f2}
+.sr-i{width:34px;height:34px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0;background:#f7f7f2}
+.sr-n{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sr-m{font-size:11px;color:var(--tx2);margin-top:1px;text-transform:capitalize}
+.sr-e{padding:14px;text-align:center;color:var(--tx2);font-size:13px}
+
+.cb{width:40px;height:40px;border-radius:50%;background:var(--sf);border:1px solid var(--bd);color:var(--tx);cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:var(--sh);transition:all .15s}
+.cb:hover{background:var(--sf2)}.cb:active{transform:scale(.93)}
+
+.lbtn{position:fixed;top:12px;left:12px;z-index:1001}
+.lpan{position:fixed;top:62px;left:12px;z-index:1000;width:280px;max-height:calc(100vh - 80px);background:var(--sf);border:1px solid var(--bd);border-radius:var(--r);box-shadow:var(--sh);overflow-y:auto;display:none;padding-bottom:6px}
+.lpan.on{display:block}
+.lg-h{display:flex;align-items:center;gap:6px;padding:7px 10px;cursor:pointer;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--tx2);background:var(--sf);border-bottom:1px solid #eeeee8;user-select:none;position:sticky;top:0;z-index:2}
+.lg-h:hover{background:var(--sf2)}
+.lg-c{font-size:7px;transition:transform .2s;color:#aaa;margin-right:2px}
+.lg-c.open{transform:rotate(90deg)}
+.lg-b{overflow:hidden;max-height:0;transition:max-height .3s ease}.lg-b.open{max-height:3000px}
+.lpi{display:flex;align-items:center;gap:7px;padding:4px 10px 4px 16px;cursor:pointer;font-size:11.5px;transition:background .1s}
+.lpi:hover{background:var(--sf2)}
+.lt{width:28px;height:15px;border-radius:7.5px;background:#ddd;position:relative;transition:background .2s;flex-shrink:0}
+.lt.on{background:var(--ac)}
+.lt::after{content:'';position:absolute;top:1.5px;left:1.5px;width:12px;height:12px;border-radius:50%;background:#fff;transition:transform .2s;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.lt.on::after{transform:translateX(13px)}
+.ld{width:18px;flex-shrink:0;text-align:center;font-size:12px}
+.lsep{padding:4px 10px 2px 16px;font-size:9px;color:#bbb;text-transform:uppercase;letter-spacing:.6px;font-weight:600}
+.lty{padding:2px 10px 2px 44px;font-size:10px;color:var(--tx2);display:flex;align-items:center;gap:6px}
+.lty-d{width:10px;height:10px;border-radius:2px;flex-shrink:0;border:1px solid rgba(0,0,0,.08)}
+.lty-l{height:3px;border-radius:1px;flex-shrink:0}
+
+.locbtn{position:fixed;top:12px;right:12px;z-index:1000}
+.zc{position:fixed;bottom:80px;right:12px;z-index:1000;display:flex;flex-direction:column;gap:1px}
+.zb{width:40px;height:40px;background:var(--sf);border:1px solid var(--bd);color:var(--tx);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:18px}
+.zb:first-child{border-radius:var(--r) var(--r) 0 0}.zb:last-child{border-radius:0 0 var(--r) var(--r)}.zb:hover{background:var(--sf2)}
+.inf{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:1000;background:var(--sf);border:1px solid var(--bd);border-radius:16px;padding:4px 12px;font-size:10px;color:var(--tx2);box-shadow:0 2px 8px rgba(0,0,0,.04);pointer-events:none;white-space:nowrap}
+
+/* Points placés (POI + localités) : icône + étiquette dans un seul élément */
+.kmk{background:none!important;border:none!important}
+.kmk .pi{position:absolute;left:0;top:0;width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.95);border-radius:50%;box-shadow:0 1px 3px rgba(0,0,0,.22);cursor:pointer;transition:transform .15s;line-height:1}
+.kmk .pi.bare{background:none;box-shadow:none}
+.kmk:hover .pi{transform:scale(1.25)}
+.lty svg,.sr-i svg{display:inline-block}
+.kmk .gd{position:absolute;left:0;top:0;width:100%;height:100%;border-radius:50%;cursor:pointer}
+.kmk .pl{position:absolute;white-space:pre;pointer-events:none;text-shadow:-1px -1px 1.5px #fff,1px -1px 1.5px #fff,-1px 1px 1.5px #fff,1px 1px 1.5px #fff,0 0 3px #fff}
+
+/* Étiquettes de routes (textPath le long de la ligne) */
+.leaflet-textpath{font-family:'Segoe UI',system-ui,sans-serif;font-weight:600;fill:#111;stroke:none;pointer-events:none}
+
+.leaflet-popup-content-wrapper{background:var(--sf)!important;color:var(--tx)!important;border:1px solid var(--bd)!important;border-radius:var(--r)!important;box-shadow:var(--sh)!important}
+.leaflet-popup-tip{background:var(--sf)!important}
+.leaflet-popup-content{margin:10px 14px!important;font-size:13px;line-height:1.5}
+.leaflet-popup-content b{color:var(--tx);font-size:14px}
+.leaflet-popup-content small{color:var(--tx2);font-size:11px;text-transform:capitalize}
+.leaflet-popup-close-button{color:var(--tx2)!important}
+.leaflet-control-attribution{background:rgba(255,255,255,.8)!important;font-size:9px!important}
+.leaflet-control-zoom{display:none!important}
+
+.lo{position:fixed;inset:0;z-index:2000;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;transition:opacity .5s}
+.lo.h{opacity:0;pointer-events:none}
+.lo-t{font-size:26px;font-weight:800;letter-spacing:-1px}.lo-t span{color:var(--ac)}
+.lo-b{width:160px;height:3px;background:#e0e0e0;border-radius:2px;overflow:hidden}
+.lo-b i{display:block;height:100%;background:var(--ac);border-radius:2px;animation:lb 1.5s ease infinite}
+@keyframes lb{0%{width:0;margin-left:0}50%{width:60%}100%{width:0;margin-left:100%}}
+.lo-s{font-size:12px;color:var(--tx2)}
+
+/* ═══ Administration ═══ */
+.admbtn{position:fixed;top:60px;right:12px;z-index:1000}
+.admbtn.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+.mdl{position:fixed;inset:0;z-index:3000;background:rgba(20,20,20,.35);display:none;align-items:center;justify-content:center}
+.mdl.on{display:flex}
+.mdl form{max-height:calc(100vh - 32px);overflow-y:auto;background:var(--sf);border-radius:var(--r);box-shadow:0 8px 30px rgba(0,0,0,.2);padding:20px 22px;width:min(340px,calc(100% - 32px));display:flex;flex-direction:column;gap:10px}
+.mdl h3{font-size:16px}.mdl p{font-size:12px;color:var(--tx2)}
+.fi{display:flex;flex-direction:column;gap:3px;font-size:11px;color:var(--tx2);font-weight:600}
+.fi input,.fi select{font:inherit;font-size:13px;font-weight:400;color:var(--tx);padding:7px 9px;border:1px solid var(--bd);border-radius:8px;background:#fff;outline:none}
+.fi input:focus,.fi select:focus{border-color:var(--ac)}
+.bt{font:inherit;font-size:12.5px;font-weight:600;padding:7px 12px;border-radius:8px;border:1px solid var(--bd);background:#fff;color:var(--tx);cursor:pointer}
+.bt:hover{background:var(--sf2)}.bt:disabled{opacity:.5;cursor:default}
+.bt.pr{background:var(--ac);border-color:var(--ac);color:#fff}.bt.pr:hover{background:#1d4fd0}
+.bt.dg{color:#b42318;border-color:#f1c0bb}.bt.dg.cf{background:#b42318;color:#fff;border-color:#b42318}
+.bt.on{background:#e8efff;border-color:var(--ac);color:var(--ac)}
+.adm{position:fixed;left:12px;bottom:12px;z-index:1001;width:310px;max-height:calc(100vh - 90px);overflow-y:auto;background:var(--sf);border:1px solid var(--bd);border-radius:var(--r);box-shadow:var(--sh);display:none;font-size:12.5px}
+.adm.on{display:block}
+.adm-h{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid #eeeee8;background:#fafaf6;border-radius:var(--r) var(--r) 0 0}
+.adm-h b{font-size:12px;text-transform:uppercase;letter-spacing:.6px;flex:1}
+.adm-h small{color:var(--tx2);font-size:10.5px}
+.adm-b{padding:10px 12px;display:flex;flex-direction:column;gap:9px}
+.adm-row{display:flex;gap:6px;flex-wrap:wrap}
+.adm-row .bt{flex:1}
+.adm-hint{font-size:11.5px;color:var(--tx2);line-height:1.45;background:#f7f7f2;border-radius:8px;padding:7px 9px}
+.adm-msg{font-size:11.5px;border-radius:8px;padding:6px 9px}
+.adm-msg.ok{background:#e7f6ec;color:#146c2e}.adm-msg.err{background:#fdecea;color:#b42318}
+.lnk{font-size:12px;color:var(--ac);cursor:pointer;text-align:center;text-decoration:underline}
+.qr{display:flex;justify-content:center;padding:4px;background:#fff;border:1px solid var(--bd);border-radius:10px}.qr img{width:180px;height:180px}
+.secret{font-family:Consolas,monospace;font-size:13px;letter-spacing:1px;background:#f7f7f2;border-radius:8px;padding:7px 9px;text-align:center;word-break:break-all;user-select:all}
+.fi input.code{font-family:Consolas,monospace;font-size:22px;letter-spacing:8px;text-align:center}
+.adm-sec{border-top:1px solid #eeeee8;padding-top:9px;display:flex;flex-direction:column;gap:6px}.adm-sec>span{font-size:10px;text-transform:uppercase;letter-spacing:.6px;color:#aaa;font-weight:700}
+.img-b{padding:6px 12px 10px 16px;display:flex;flex-direction:column;gap:7px;font-size:11.5px}
+.img-b .rad{display:flex;align-items:center;gap:6px;cursor:pointer;flex-wrap:wrap}
+.img-b .rad select{font:inherit;font-size:11px;padding:1px 4px;border:1px solid var(--bd);border-radius:6px}
+.img-b .fi input[type=range]{padding:0}
+.img-hint{font-size:10.5px;color:var(--tx2);line-height:1.4}
+.adm-chk{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--tx2);cursor:pointer}
+.map-edit .leaflet-interactive{cursor:crosshair!important}
+.edit-pt{width:18px;height:18px;border-radius:50%;border:3px solid #ff6a00;background:rgba(255,106,0,.25);box-shadow:0 0 0 2px #fff}
+@media(max-width:600px){.admbtn{top:52px;right:8px}.adm{left:8px;right:8px;bottom:8px;width:auto;max-height:55vh}}
+::-webkit-scrollbar{width:4px}::-webkit-scrollbar-thumb{background:#ccc;border-radius:2px}
+@media(max-width:600px){.sbox{top:8px;width:calc(100% - 130px)}.lbtn{top:8px;left:8px}.lpan{top:56px;left:8px;width:calc(100% - 16px);max-height:50vh}.zc{bottom:70px;right:8px}.locbtn{top:8px;right:8px}.cb,.zb{width:36px;height:36px}}
+</style>
+</head>
+<body>
+<div class="lo" id="lo"><div class="lo-t">Kamer<span>Map</span></div><div class="lo-b"><i></i></div><div class="lo-s" id="lst">Chargement...</div></div>
+<div id="map"></div>
+
+<div class="sbox">
+  <div class="sbar">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+    <input id="si" placeholder="Rechercher un lieu, village, POI..." autocomplete="off" spellcheck="false">
+    <svg id="cx" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 6 6 18M6 6l12 12"/></svg>
+  </div>
+  <div class="sres" id="sre"></div>
+</div>
+
+<button class="cb lbtn" id="lb" title="Couches"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 2 10 6.5v7L12 22 2 15.5v-7z"/><path d="M12 22v-7"/><path d="m22 8.5-10 7-10-7"/></svg></button>
+<div class="lpan" id="lp"></div>
+<button class="cb locbtn" title="Ma position" onclick="map.locate({setView:true,maxZoom:17})"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v4m0 12v4m10-10h-4M6 12H2"/></svg></button>
+<button class="cb admbtn" id="admb" title="Administration"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg></button>
+<div class="mdl" id="lgm"><form id="lgf" autocomplete="on"></form></div>
+<div class="adm" id="adm"></div>
+<div class="zc"><button class="zb" onclick="map.zoomIn()">+</button><button class="zb" onclick="map.zoomOut()">−</button></div>
+<div class="inf" id="inf">KamerMap</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet-textpath@1.2.3/leaflet.textpath.js"></script>
+<script src="https://unpkg.com/@geoman-io/leaflet-geoman-free@2.18.3/dist/leaflet-geoman.min.js"></script>
+<script>
+if(L.PM)L.PM.setOptIn(true);   // Geoman n'instrumente que les couches d'édition
+/* ═══════ CONFIG ═══════ */
+const SB='https://auqdkvyrlryfffcncwha.supabase.co/rest/v1';
+const AK='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImF1cWRrdnlybHJ5ZmZmY25jd2hhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjQxNjA5NTUsImV4cCI6MjA3OTczNjk1NX0.CyeF_HLZYsTsnEEY8v67peVMEIvAhoNeoCr5uV2Pz6s';
+const HD={'apikey':AK,'Authorization':'Bearer '+AK,'Content-Type':'application/json'};
+const FF="'Segoe UI',system-ui,sans-serif";
+
+/* ─── Icônes POI ─── */
+const IC={school:'🏫',university:'🎓',college:'🎓',kindergarten:'👶',library:'📚',hospital:'🏥',clinic:'🏥',doctors:'⚕️',dentist:'🦷',pharmacy:'💊',veterinary:'🐾',nursing_home:'🏥',hotel:'🏨',guest_house:'🏠',hostel:'🛏️',motel:'🏨',camp_site:'⛺',chalet:'🏔️',shelter:'🛖',alpine_hut:'🛖',caravan_site:'🚐',restaurant:'🍽️',fast_food:'🍔',cafe:'☕',bar:'🍺',pub:'🍻',bakery:'🥖',butcher:'🥩',beverages:'🍷',food_court:'🍴',bank:'🏦',atm:'💳',money_changer:'💱',police:'🚔',fire_station:'🚒',post_office:'📮',prison:'⛓️',townhall:'🏛️',courthouse:'⚖️',embassy:'🏛️',government:'🏛️',community_centre:'🏘️',public_building:'🏢',social_facility:'🤝',supermarket:'🛒',marketplace:'🛍️',convenience:'🏪',department_store:'🏬',mall:'🏬',kiosk:'🏪',shop:'🛍️',clothes:'👕',shoes:'👟',jewelry:'💍',hairdresser:'💇',beauty:'💅',mobile_phone:'📱',car_repair:'🔧',car:'🚗',car_rental:'🚗',car_wash:'🧽',car_sharing:'🚗',museum:'🏛️',theatre:'🎭',cinema:'🎬',nightclub:'🎵',monument:'🗿',memorial:'🏛️',castle:'🏰',fort:'🏰',ruins:'🏚️',historic:'🏛️',archaeological_site:'🏺',viewpoint:'👁️',attraction:'⭐',tourism:'ℹ️',tower:'🗼',comm_tower:'📡',observation_tower:'🔭',lighthouse:'🗼',sport:'⚽',sports_centre:'⚽',stadium:'🏟️',pitch:'⚽',soccer_pitch:'⚽',tennis_pitch:'🎾',swimming_pool:'🏊',playground:'🛝',golf_course:'⛳',theme_park:'🎢',water_park:'🌊',ice_rink:'⛸️',picnic_site:'🧺',garden:'🌳',leisure:'🎯',toilets:'🚻',bench:'💺',telephone:'📞',map:'ℹ️',information:'ℹ️',guidepost:'🪧',board:'🪧',wayside_cross:'✝️',chemist:'🧪',optician:'👓',computer:'💻',furniture:'🪑',hardware:'🔨',books:'📖',stationery:'📝',laundry:'🧺',travel_agency:'🧳',video:'📼',gift:'🎁',florist:'💐',newsagent:'📰',greengrocer:'🥬',garden_centre:'🌱',sports_shop:'🏅',bicycle:'🚲',toys:'🧸',glass:'🪟',outdoor:'🏕️',hunting_stand:'🏹',arts_centre:'🎨',artwork:'🎨',zoo:'🦁',water_well:'🪣',water_tower:'🗼',drinking_water:'🚰',fountain:'⛲',watermill:'⚙️',cemetery:'🪦',grave_yard:'🪦',mortuary:'⚰️',common:'🌳',track:'🏃',amenity:'📍',man_made:'🏗️',general_recycling:'♻️',post_box:'📮',vending_machine:'🏧',waste_basket:'🗑️',surveillance:'📹'};
+/* Croix verte de pharmacie (SVG) */
+const PHARMA=n=>`<svg width="${n}" height="${n}" viewBox="0 0 24 24" style="display:block"><path d="M8.5 2.5h7v6h6v7h-6v6h-7v-6h-6v-7h6z" fill="#13a538" stroke="#fff" stroke-width="2.2" stroke-linejoin="round" paint-order="stroke"/></svg>`;
+IC.pharmacy=PHARMA(18);IC.police='👮';
+const PW={christian:'⛪',catholic:'⛪',protestant:'⛪',baptist:'⛪',evangelical:'⛪',lutheran:'⛪',methodist:'⛪',orthodox:'⛪',presbyterian:'⛪',anglican:'⛪',muslim:'🕌',sunni:'🕌',shia:'🕌',place_of_worship:'🛐'};
+const TI={airport:'✈️',airfield:'🛩️',helipad:'🚁',railway_station:'🚂',railway_halt:'🚃',bus_station:'🚌',bus_stop:'🚏',ferry_terminal:'⛴️',taxi_stand:'🚕',tram_stop:'🚊',aerialway_station:'🚡'};
+const TF={fuel:'⛽',parking:'🅿️',gate:'🚧',lift_gate:'🚧',surface:'🅿️','multi-storey':'🅿️',toll_booth:'💰',services:'🛣️',traffic_signals:'🚦',level_crossing:'🛤️',mini_roundabout:'🔄',stop:'🛑'};
+const WP={waterfall:'💦',spring:'💧',dam:'🧱',weir:'〰️',marina:'⛵',slipway:'⛵'};
+function emojiFor(r){if(r.src==='pow_p')return PW[r.type]||'🛐';if(r.src==='transport_p')return TI[r.type]||'🚏';if(r.src==='traffic_p')return TF[r.type]||'🚦';if(r.src==='water_p')return WP[r.type]||'💧';return IC[r.type]||'📍'}
+
+/* Couleur des étiquettes de POI par catégorie (inspiré d'OSM Carto) */
+const CATC={poi_sante:'#bf0000',poi_edu:'#734a08',poi_hotel:'#0067a3',poi_admin:'#734a08',poi_finance:'#734a08',poi_food:'#a35a00',poi_shop:'#8b2f8b',poi_loisir:'#0d6e3a',poi_auto:'#555',poi_divers:'#666',pow:'#000',transport:'#0067a3',traffic:'#555',water_pt:'#0077a8'};
+
+/* ─── Localités (QGIS geoname_p.qml) : symbole + style d'étiquette ─── */
+const GN_MK={city:{r:7,c:'#000',fc:'#000',w:2.5},town:{r:5,c:'#000',fc:'#debb83',w:2},village:{r:3.5,c:'#000',fc:'#ee7686',w:1.2},hamlet:{r:2.5,c:'#232323',fc:'#729b6f',w:.8},suburb:{r:2.5,c:'#232323',fc:'#729b6f',w:.8},neighbourhood:{r:2,c:'#232323',fc:'#729b6f',w:.6},locality:{r:2.5,c:'#000',fc:'#1ee736',w:.6},named_place:{r:2,c:'#000',fc:'#5cd9c9',w:.6},place:{r:2,c:'#000',fc:'#7b37f0',w:.6},isolated_dwelling:{r:2,c:'#232323',fc:'#729b6f',w:.6},farm:{r:2,c:'#232323',fc:'#729b6f',w:.6},island:{r:2,c:'#000',fc:'#0d59d4',w:.6},islet:{r:1.5,c:'#000',fc:'#0d59d4',w:.5},_:{r:2.5,c:'#000',fc:'#aff03f',w:.7}};
+const GL={city:{s:16,b:1,c:'#220b0b',u:1},state:{s:16,c:'#820f5a'},region:{s:17,c:'#220b0b',u:1},county:{s:16,c:'#4e4e4e'},town:{s:16,b:1,c:'#333'},village:{s:14.5,c:'#080517'},hamlet:{s:15,c:'#4e4e4e'},suburb:{s:15,c:'#220b0b'},chefferie:{s:12,b:1,c:'#ff9e17'},farm:{s:14,c:'#080517'},isolated_dwelling:{s:14,c:'#080517'},locality:{s:10,c:'#3d0a3e'},place:{s:13,c:'#080517'},named_place:{s:9,c:'#080517'},neighbourhood:{s:12,c:'#4e4e4e'},island:{s:15,c:'#4e4e4e'},islet:{s:11,c:'#4e4e4e'},_:{s:12,c:'#333'}};
+function glStyle(tp,z){
+  if(tp==='village'&&z<=12)return{s:11,c:'#8f1698'};
+  if(tp==='locality'&&z>=11&&z<=12)return{s:9,b:1,c:'#ee6408'};
+  if(tp==='suburb'&&z>=14)return{s:14,c:'#080517'};
+  return GL[tp]||GL._;
+}
+
+/* ─── Remplissages polygones (QGIS) ─── */
+const LU={forest:'#a5cc96',wood:'#a5cc96',park:'#cdeaa4',grass:'#cbf1a6',meadow:'#d3f87b',farmland:'#ffebd4',farm:'#ffebd4',farmyard:'#f3d7a2',orchard:'#a2eb8e',vineyard:'#badd69',residential:'#dbded7',commercial:'#f3d0d1',retail:'#f3d0d1',industrial:'#eddfeb',cemetery:'#c8dead',military:'#eac7c9',quarry:'#bcc3c3',basin:'#acd3dd',reservoir:'#74c8ee',recreation_ground:'#caffcb',village_green:'#caffcb',allotments:'#f1f4c7',nature_reserve:'#31f241',plant_nursery:'#93e77b',greenhouse:'#f1e2ca',landfill:'#ad9d6f',brownfield:'#c5c3ae',railway:'#f2f1ee',landuse:'#ad7e81'};
+const NA={water:'#13b1d8',wetland:'#b0d8c8',wood:'#a5cc96',scrub:'#c8d7ab',heath:'#d6d99f',grassland:'#d3e8b7',sand:'#f5e9c6',beach:'#f5e9c6',bare_rock:'#d5d0c8'};
+const WA={pier:{f:'#2f4950',o:'#000'},weir:{f:'#2f4950',o:'#000'},riverbank:{f:'#13b1d8',o:'#e6e2b1'},water:{f:'#13b1d8',o:'#acd3dd'}};
+const POI_A={soccer_pitch:'#98dabc',swimming_pool:'#acd3dd',tennis_pitch:'#f9fae3',sports_centre:'#98dabc',burial_ground:'#98dabc',government:'#cdeaa4',marketplace:'#159f0f',stadium:'#c5eeae',hospital:'#78b591',school:'#d3edee',university:'#f9fae3',camp_site:'#f9fae3',garden:'#49d371',zoo:'#a4eb7f',golf_course:'#cdeaa4',caravan_site:'#f3cdce'};
+const TR_A={aeroway:'#988978',airport:'#e7e7df',apron:'#ebd5ee',helipad:'#bdbad5',runway:'#c9c0d1',taxiway:'#c9c0d1'};
+const TF_A={parking:'#e0e5e6',surface:'#e6ebec'};
+const BLD_F='#d8d2c5',BLD_O='#888888';
+
+/* ─── Cours d'eau (QGIS water_l.qml) ─── */
+function wlS(t,z){const f=Math.max(.6,Math.min(2,(z-7)/6));if(t==='river')return{c:'#2dcdf1',w:2.6*f};if(t==='stream')return{c:'#1cbfe3',w:1.3*f};if(t==='canal')return{c:'#13b1d8',w:.8*f};if(t==='drain')return{c:'#13b1d8',w:.3*f};if(t==='pier')return{c:'#143232',w:.8*f};return{c:'#13b1d8',w:1*f}}
+
+/* ─── Hiérarchie des routes ─── */
+const RD_O={};
+['path','footway','cycleway','steps','bridleway'].forEach(t=>RD_O[t]=0);
+['track','service'].forEach(t=>RD_O[t]=1);
+['residential','living_street','unclassified','road','pedestrian'].forEach(t=>RD_O[t]=2);
+['tertiary','tertiary_link'].forEach(t=>RD_O[t]=3);
+['secondary','secondary_link'].forEach(t=>RD_O[t]=4);
+['primary','primary_link'].forEach(t=>RD_O[t]=5);
+['trunk','trunk_link'].forEach(t=>RD_O[t]=6);
+['motorway','motorway_link'].forEach(t=>RD_O[t]=7);
+function rdRank(t){return RD_O[t]??(t&&t.startsWith('track')?1:1)}
+
+/* Style routes (QGIS road_l.qml — largeurs doublées) */
+/* facteur de largeur : comme avant jusqu'à z15, puis ×1,4 par zoom (≈ largeur réelle de la chaussée) */
+function rdF(z){return z<=15?Math.max(.4,(z-6)/7):Math.min(6,1.29*Math.pow(1.4,z-15))}
+function rdS(t,z){
+  const s=t||'',f=rdF(z);
+  if(s.includes('motorway'))return{c:'#bd0026',w:8*f,oc:'#646464',ow:11*f};
+  if(s.includes('trunk'))   return{c:'#f0a096',w:7*f,oc:'#646464',ow:10*f};
+  if(s.includes('primary')) return{c:'#6a7f84',w:6*f,oc:'#3a4f54',ow:9*f};
+  if(s.includes('secondary'))return{c:'#afb6bf',w:5.5*f,oc:'#0a121c',ow:8*f};
+  if(s.includes('tertiary'))return{c:'#ffffb2',w:5*f,oc:'#646464',ow:7.5*f};
+  if(s.includes('residential')||s.includes('living')||s.includes('unclassified')||s==='road'||s==='pedestrian')return{c:'#ffffff',w:3.4*f,oc:'#646464',ow:5.1*f};   // -15 % (v8.2)
+  if(s.includes('service')) return{c:'#ffffff',w:3*f,oc:'#aaa',ow:4.5*f};
+  if(s.includes('track'))   return{c:'#7d561c',w:1.5*f,oc:null,ow:0,d:'8,4'};
+  if(s.includes('path'))    return{c:'#b56c3b',w:1*f,oc:null,ow:0,d:'6,4'};
+  if(s.includes('footway')) return{c:'#d6788d',w:.8*f,oc:null,ow:0,d:'3,3'};
+  if(s.includes('cycleway'))return{c:'#aa557f',w:.8*f,oc:null,ow:0,d:'4,3'};
+  if(s.includes('steps'))   return{c:'#d6788d',w:.8*f,oc:null,ow:0,d:'2,3'};
+  return{c:'#ffffff',w:3.5*f,oc:'#888',ow:5*f};
+}
+/* Zoom minimal des noms de routes par type */
+const RD_LBL={motorway:14,motorway_link:16,trunk:14,trunk_link:16,primary:15,primary_link:16,secondary:16,secondary_link:17,tertiary:17,tertiary_link:18,residential:18,living_street:18,unclassified:18,road:18,service:19};
+
+/* ═══════ HELPERS ═══════ */
+const esc=s=>s==null?'':String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function ww(s,n){if(!s||s.length<=n)return s;const w=s.split(/\s+/),lines=[];let cur='';for(const x of w){if(cur&&(cur+' '+x).length>n){lines.push(cur);cur=x}else cur=cur?cur+' '+x:x}if(cur)lines.push(cur);return lines.join('\n')}
+function popup(n,t){return`<b>${esc(n||'Sans nom')}</b>${t?'<br><small>'+esc(String(t).replace(/_/g,' '))+'</small>':''}`}
+function rpop(n,t,e){return`<div style="display:flex;gap:8px;align-items:center"><span style="font-size:22px">${e}</span><div><b>${esc(n||'Sans nom')}</b>${t?'<br><small>'+esc(String(t).replace(/_/g,' '))+'</small>':''}</div></div>`}
+function c1(g){if(!g)return null;if(g.type==='Point')return g.coordinates;if(g.type==='MultiPoint')return g.coordinates[0];return null}
+function expand(b,r){const dY=(b.getNorth()-b.getSouth())*r,dX=(b.getEast()-b.getWest())*r;return L.latLngBounds([b.getSouth()-dY,b.getWest()-dX],[b.getNorth()+dY,b.getEast()+dX])}
+function bx(b){return{bxmin:b.getWest(),bymin:b.getSouth(),bxmax:b.getEast(),bymax:b.getNorth()}}
+const isAbort=e=>e&&e.name==='AbortError';
+
+/* ═══════ API (file d'attente + annulation) ═══════ */
+let _pending=0;const _queue=[];const MAX_P=12;
+function _next(){while(_pending<MAX_P&&_queue.length)_queue.shift()()}
+function throttle(fn,sig){return new Promise((res,rej)=>{
+  const run=async()=>{
+    if(sig&&sig.aborted){rej(new DOMException('annulé','AbortError'));return}
+    _pending++;try{res(await fn())}catch(e){rej(e)}finally{_pending--;_next()}
+  };
+  _pending<MAX_P?run():_queue.push(run);
+})}
+function rpc(fn,p,sig){return throttle(()=>fetch(`${SB}/rpc/${fn}`,{method:'POST',headers:HD,body:JSON.stringify(p),signal:sig}).then(r=>{if(!r.ok)throw new Error(fn+' '+r.status);return r.json()}),sig)}
+async function rest(t,q){return(await fetch(`${SB}/${t}?${q}`,{headers:{'apikey':AK,'Authorization':'Bearer '+AK}})).json()}
+
+/* ═══════ MAP ═══════ */
+const map=L.map('map',{pmIgnore:false,center:[5.95,10.15],zoom:7,zoomControl:false,preferCanvas:true,maxBounds:[[1,7],[14,17]],minZoom:6,maxZoom:22});
+map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
+/* Mentions de la carte. ATTR_OSM : crédit exigé par la licence ODbL pour les couches issues
+   d'OpenStreetMap (ex. water_l_2026 contient une colonne osm_id) ; à passer à false seulement
+   si aucune donnée affichée ne provient d'OSM. */
+const ATTR_OSM=true;
+map.attributionControl.addAttribution('© <b>GEOSPATIAL SOLUTION</b> — sources diverses, dont collectes de terrain'+(ATTR_OSM?' · contient des données © <a href="https://www.openstreetmap.org/copyright">contributeurs OpenStreetMap</a> (ODbL)':''));
+
+const PN={pSat:200,pImg:250,pLU:300,pNA:301,pPA:302,pTA:303,pTfA:304,pCL:309,pWA:310,pWL:311,pRDc:320,pRDf0:321,pRDf1:322,pRDf2:323,pRDl:324,pRW:325,pMisc:335,pBLD:340,pA0:380,pA1:381,pA2:382,pGeo:620,pPOI:630,pEdit:640,pVtx:700};
+for(const[p,z]of Object.entries(PN)){const pn=map.createPane(p);pn.style.zIndex=z}
+map.getPane('pBLD').style.filter='drop-shadow(2px 3px 1px rgba(50,30,10,0.4))';
+map.getPane('pRDl').style.pointerEvents='none';
+const EDIT_R=L.svg({pane:'pEdit'});
+/* Leaflet crée un canevas par pane : seul le plus haut reçoit les clics, ce qui rendait
+   les routes, zones et limites inaccessibles sous la couche des bâtiments. Les canevas
+   laissent donc passer la souris, et le clic est attribué ici, du pane le plus haut au plus bas. */
+const NOHIT=new Set(['pGeo','pPOI','pEdit','pVtx','pRDl']);
+for(const p of Object.keys(PN))map.getPane(p).style.pointerEvents='none';
+function canvasPick(oe){
+  const pt=map.mouseEventToLayerPoint(oe);
+  const rs=Object.values(map._paneRenderers||{}).filter(r=>r instanceof L.Canvas&&!NOHIT.has(r.options.pane)).sort((a,b)=>(PN[b.options.pane]||0)-(PN[a.options.pane]||0));
+  for(const r of rs){let hit=null;for(let o=r._drawFirst;o;o=o.next){const l=o.layer;if(l.options.interactive&&l._containsPoint(pt))hit=l}if(hit)return{r,hit}}
+  return null;
+}
+map.on('click',ev=>{
+  const oe=ev.originalEvent;if(!oe||oe._km)return;
+  if(map.pm&&map.pm.globalDrawModeEnabled())return;      // pendant un dessin, le clic sert à poser des sommets
+  oe._km=1;const h=canvasPick(oe);if(h)h.r._fireEvent([h.hit],oe);
+});
+let _hovT=0;
+map.on('mousemove',ev=>{const now=Date.now();if(now-_hovT<90)return;_hovT=now;map.getContainer().style.cursor=canvasPick(ev.originalEvent)?'pointer':''});
+const LBL_R=L.svg({pane:'pRDl',padding:.3}); // un seul rendu SVG partagé pour tous les noms de routes
+/* leaflet-textpath écrit dans map._renderer (canvas avec preferCanvas) : on lui fait
+   utiliser le rendu SVG propre à la polyligne pendant ses appels. */
+(function(){const P=L.Polyline.prototype;for(const fn of['setText','onRemove']){const o=P[fn];P[fn]=function(...a){
+  const m=this._map||a[0];if(!m||!(this._renderer instanceof L.SVG))return o.apply(this,a);
+  const prev=m._renderer;m._renderer=this._renderer;try{return o.apply(this,a)}finally{m._renderer=prev}}}})();
+
+/* Popup au clic sur une couche GeoJSON (un seul écouteur par couche) */
+const PANE_TBL={pBLD:'buildings_a_2026',pLU:'landuse_cameroun',pNA:'natural_a',pWA:'water_a',pWL:'water_l_2026',pMisc:'misc_l',pPA:'poi_a',pTA:'transport_a',pTfA:'traffic_a',pCL:'coastline_l',pRDf0:'road_cameroun',pRDf1:'road_cameroun',pRDf2:'road_cameroun',pRW:'railway_l',pA2:'regions',pA1:'departements',pA0:'arrondissements'};
+function gj(feats,opts,fmt){const l=L.geoJSON(feats,opts);const tbl=PANE_TBL[opts.pane];
+  l.on('click',e=>{if(ADM.mode==='edit'){if(tbl){L.DomEvent.stop(e);admPick(tbl,e.layer.feature.properties.gid)}return}
+    if(ADM.mode==='add')return;   // pendant le dessin, le clic sert à poser des sommets
+    if(fmt)L.popup().setLatLng(e.latlng).setContent(fmt(e.layer.feature.properties)).openOn(map)});return l}
+
+/* ═══════ RENDUS DES COUCHES TUILÉES ═══════ */
+function renderRoads(feats,z){
+  feats.sort((a,b)=>rdRank(a.properties.type)-rdRank(b.properties.type));
+  const grp=L.layerGroup();
+  const cas=feats.filter(f=>rdS(f.properties.type,z).oc);
+  if(cas.length)grp.addLayer(L.geoJSON(cas,{pane:'pRDc',interactive:false,style:f=>{const s=rdS(f.properties.type,z);return{color:s.oc,weight:s.ow,opacity:.5,lineCap:'round',lineJoin:'round'}}}));
+  for(let tier=0;tier<3;tier++){
+    const list=feats.filter(f=>{const r=rdRank(f.properties.type);return(r>=5?2:r>=3?1:0)===tier});
+    if(!list.length)continue;
+    grp.addLayer(gj(list,{pane:'pRDf'+tier,style:f=>{const s=rdS(f.properties.type,z);return{color:s.c,weight:s.w,opacity:1,lineCap:'round',lineJoin:'round',dashArray:s.d||null}}},p=>popup(p.name||p.type,p.type)));
+  }
+  if(z>=14){
+    for(const f of feats){
+      const p=f.properties;if(!p.name)continue;
+      const mz=RD_LBL[p.type];if(!mz||z<mz)continue;
+      const fs=Math.min(13,Math.floor(rdS(p.type,z).w*.8));
+      if(fs<8)continue;                                   // le nom doit tenir dans la largeur de la chaussée
+      const font=`600 ${fs}px ${FF}`,tw=textW(p.name,font),nb=textW('\u00A0',font)||fs*.28;
+      const gapPx=Math.max(220,tw*2);                      // au moins 2 longueurs de nom entre deux répétitions
+      const g=f.geometry,lines=g.type==='MultiLineString'?g.coordinates:[g.coordinates];
+      for(let co of lines){
+        if(!co||co.length<2)continue;
+        if(co[0][0]>co[co.length-1][0])co=[...co].reverse();   // texte toujours lisible de gauche à droite
+        const ll=co.map(c=>[c[1],c[0]]);
+        let len=0;for(let i=1;i<ll.length;i++)len+=map.project(ll[i-1],z).distanceTo(map.project(ll[i],z));
+        if(len<tw+2*fs)continue;                           // tronçon trop court : pas de nom
+        const n=Math.max(1,Math.floor((len+gapPx)/(tw+gapPx)));
+        const used=n*tw+(n-1)*gapPx,lead='\u00A0'.repeat(Math.max(0,Math.floor((len-used)/2/nb)));
+        const gap='\u00A0'.repeat(Math.round(gapPx/nb));
+        const txt=lead+Array(n).fill(p.name).join(gap);
+        const lbl=L.polyline(ll,{opacity:0,weight:0,interactive:false,renderer:LBL_R});
+        lbl.setText(txt,{offset:Math.round(fs*.35),attributes:{class:'leaflet-textpath','font-size':String(fs),'font-weight':'600',fill:'#111'}});
+        grp.addLayer(lbl);
+      }
+    }
+  }
+  return grp;
+}
+const TILE_RENDER={
+  roads:renderRoads,
+  buildings:(f)=>gj(f,{pane:'pBLD',style:()=>({fillColor:BLD_F,fillOpacity:.92,color:BLD_O,weight:.8})},p=>popup(p.name||'Bâtiment','bâtiment')),
+  landuse:(f)=>gj(f,{pane:'pLU',style:x=>({fillColor:LU[x.properties.type]||'#e8e4d8',fillOpacity:.88,color:'#b8b4a0',weight:.3})},p=>popup(p.name||p.type,p.type)),
+  natural:(f)=>gj(f,{pane:'pNA',style:x=>({fillColor:NA[x.properties.type]||'#d6e8c0',fillOpacity:.7,color:'#90b070',weight:.3})},p=>popup(p.name||p.type,p.type)),
+  water_a:(f)=>gj(f,{pane:'pWA',style:x=>{const w=WA[x.properties.type]||WA.water;return{fillColor:w.f,fillOpacity:.9,color:w.o,weight:.6}}},p=>popup(p.name||p.type,p.type)),
+  water_l:(f,z)=>gj(f,{pane:'pWL',style:x=>{const s=wlS(x.properties.type,z);return{color:s.c,weight:s.w,opacity:.85}}},p=>popup(p.name||p.type,p.type)),
+  misc:(f)=>gj(f,{pane:'pMisc',style:()=>({color:'#bbb',weight:.5,opacity:.4})},p=>popup(p.name||'Clôture / mur',p.type)),
+  poi_a:(f)=>gj(f,{pane:'pPA',style:x=>({fillColor:POI_A[x.properties.type]||'#98dabc',fillOpacity:.7,color:'#78b591',weight:.5})},p=>popup(p.name||p.type,p.type)),
+  transport_a:(f)=>gj(f,{pane:'pTA',style:x=>({fillColor:TR_A[x.properties.type]||'#e7e7df',fillOpacity:.75,color:'#b8b4a0',weight:.5})},p=>popup(p.name||p.type,p.type)),
+  traffic_a:(f)=>gj(f,{pane:'pTfA',style:x=>({fillColor:TF_A[x.properties.type]||'#e0e5e6',fillOpacity:.7,color:'#c0c5c6',weight:.4})},p=>popup(p.name||p.type,p.type)),
+  coastline:(f)=>gj(f,{pane:'pCL',style:()=>({color:'#4fb5c8',weight:1.5,opacity:.7})},()=>popup('Trait de côte','coastline')),
+};
+
+/* ═══════ GRILLE DE TUILES ═══════
+   - une « génération » de tuiles par niveau de zoom ;
+   - au changement de zoom, l'ancienne génération reste affichée jusqu'à ce que
+     la nouvelle soit chargée (bascule en une fois → pas de carte blanche) ;
+   - chaque objet (gid) n'est dessiné qu'une fois, par la première tuile qui le reçoit ;
+     si cette tuile est purgée, une tuile voisine qui le contient reprend l'objet. */
+function csz(z){return[10,10,10,10,10,10,10,8,4,2,1,.5,.25,.1,.04,.02,.01,.005,.0025,.001,.0005,.0003,.0001][Math.min(z,22)]||.0001}
+function cellSize(k,z){const c=CFG[k];if(c.cell)return c.cell(z);return csz(z)*(c.cm||1)}
+
+const TL={};
+function initTL(k){TL[k]={gen:null,old:null}}
+function newGen(cs,z){return{cs,z,tiles:new Map(),own:new Map(),ctrl:new AbortController(),live:false}}
+function genShow(g){g.live=true;for(const t of g.tiles.values())if(t.grp)t.grp.addTo(map)}
+function genDrop(g){g.ctrl.abort();for(const t of g.tiles.values())if(t.grp)map.removeLayer(t.grp);g.tiles.clear();g.own.clear()}
+
+function addFeats(key,g,t,feats){
+  const mine=[];
+  for(const f of feats){const id=f.properties.gid;if(g.own.has(id))continue;g.own.set(id,t);t.owned.add(id);mine.push(f)}
+  if(!mine.length)return;
+  if(!t.grp)t.grp=L.layerGroup();
+  t.grp.addLayer(TILE_RENDER[key](mine,g.z));
+  if(g.live&&!map.hasLayer(t.grp))t.grp.addTo(map);
+}
+function purgeTile(key,g,k){
+  const t=g.tiles.get(k);if(!t)return;
+  g.tiles.delete(k);if(t.grp)map.removeLayer(t.grp);
+  if(!t.owned.size)return;
+  const adopt=new Map();
+  for(const id of t.owned){
+    g.own.delete(id);
+    for(const u of g.tiles.values()){const f=u.feats.get(id);if(f){if(!adopt.has(u))adopt.set(u,[]);adopt.get(u).push(f);break}}
+  }
+  for(const[u,list]of adopt)addFeats(key,g,u,list);
+}
+
+async function refreshTL(key,z){
+  const tl=TL[key],cs=cellSize(key,z);
+  if(!tl.gen||tl.gen.cs!==cs||tl.gen.z!==z){
+    if(tl.old)genDrop(tl.old);
+    tl.old=tl.gen;
+    if(tl.old)tl.old.ctrl.abort();           // ses requêtes en cours sont inutiles, mais ses tuiles restent visibles
+    tl.gen=newGen(cs,z);
+    if(!tl.old||!tl.old.tiles.size)tl.gen.live=true;
+  }
+  const g=tl.gen,b=map.getBounds();
+  const x0=Math.floor(b.getWest()/cs),x1=Math.floor(b.getEast()/cs),y0=Math.floor(b.getSouth()/cs),y1=Math.floor(b.getNorth()/cs);
+  for(const k of[...g.tiles.keys()]){const[cx,cy]=k.split('/').map(Number);if(cx<x0-2||cx>x1+2||cy<y0-2||cy>y1+2)purgeTile(key,g,k)}
+  // cellules à charger, du centre vers les bords
+  const mx=(x0+x1)/2,my=(y0+y1)/2,need=[];
+  for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){const k=x+'/'+y;if(!g.tiles.has(k))need.push({x,y,k})}
+  need.sort((a,b)=>Math.hypot(a.x-mx,a.y-my)-Math.hypot(b.x-mx,b.y-my));
+  const layer=CFG[key].layer||key;
+  const jobs=need.map(({x,y,k})=>{
+    const t={feats:new Map(),owned:new Set(),grp:null};g.tiles.set(k,t);
+    return rpc('get_tile',{layer,bxmin:x*cs,bymin:y*cs,bxmax:(x+1)*cs,bymax:(y+1)*cs,zlevel:z},g.ctrl.signal).then(rows=>{
+      if(tl.gen!==g||g.tiles.get(k)!==t)return;
+      const feats=[];
+      for(const r of rows){if(!r.geom)continue;const f={type:'Feature',geometry:r.geom,properties:{gid:r.gid,type:r.type,name:r.name}};feats.push(f);t.feats.set(r.gid,f)}
+      addFeats(key,g,t,feats);
+    }).catch(e=>{if(g.tiles.get(k)===t)g.tiles.delete(k);if(!isAbort(e))console.warn('['+key+']',e.message)});
+  });
+  if(!g.live){
+    const swap=()=>{if(tl.gen!==g||g.live)return;genShow(g);if(tl.old){genDrop(tl.old);tl.old=null}};
+    Promise.allSettled(jobs).then(swap);setTimeout(swap,1800);
+  }
+  await Promise.allSettled(jobs);
+}
+function removeTL(key){const tl=TL[key];if(!tl)return;if(tl.gen)genDrop(tl.gen);if(tl.old)genDrop(tl.old);tl.gen=tl.old=null}
+
+/* ═══════ COUCHES STATIQUES ═══════ */
+const ST={};
+function initST(key){ST[key]={layer:null,ctrl:null}}
+async function loadST(key,loader){
+  const s=ST[key];if(s.ctrl)return;
+  s.ctrl=new AbortController();
+  try{const ly=await loader();if(CFG[key].on){if(s.layer)map.removeLayer(s.layer);ly.addTo(map);s.layer=ly}}
+  catch(e){console.warn(`[${key}]`,e)}finally{s.ctrl=null}
+}
+async function ldAdmin(table,field,color,weight,dash,pane,idf){
+  const d=await rest(table,`select=${idf},${field},geom&limit=500`);
+  return gj(d.filter(r=>r.geom).map(r=>({type:'Feature',geometry:r.geom,properties:{gid:r[idf],name:r[field]}})),
+    {pane,style:()=>({fill:false,color,weight,dashArray:dash,opacity:.6})},p=>`<b>${esc(p.name)}</b>`);
+}
+async function ldRailway(){
+  const d=await rest('railway_l','select=gid,name,type,geom&limit=500');
+  return gj(d.filter(r=>r.geom).map(r=>({type:'Feature',geometry:r.geom,properties:{gid:r.gid,name:r.name,type:r.type}})),
+    {pane:'pRW',style:()=>({color:'#666',weight:2.5,dashArray:'8,4',opacity:.5})},p=>popup(p.name||'Voie ferrée','voie ferrée'));
+}
+
+/* ═══════ POINTS : CHARGEMENT + PLACEMENT SANS CHEVAUCHEMENT ═══════
+   Le serveur (get_points + table map_point_rules) renvoie, pour la zone et le zoom,
+   les points visibles triés par priorité. Ici on les place du plus important au moins
+   important : un point n'est dessiné que si son icône (et son étiquette, si nécessaire)
+   ne recouvre rien de déjà placé — comme sur OSM. */
+const PT={data:[],bounds:null,z:null,cats:'',ctrl:null};
+const PLACED=new Map();        // id → {mk,sig}
+function activeCats(){return Object.entries(CFG).filter(([k,c])=>c.pt&&c.on).map(([k])=>k)}
+
+async function loadPoints(){
+  const z=map.getZoom(),vb=map.getBounds(),cats=activeCats(),ck=cats.join(',');
+  if(!cats.length){PT.data=[];PT.bounds=null;PT.cats='';placePoints();return}
+  if(PT.bounds&&PT.bounds.contains(vb)&&PT.z===z&&PT.cats===ck)return;
+  if(PT.ctrl)PT.ctrl.abort();
+  const ctrl=new AbortController();PT.ctrl=ctrl;
+  const eb=expand(vb,.5);
+  try{
+    const rows=await rpc('get_points',{...bx(eb),zlevel:z,cats},ctrl.signal);
+    if(ctrl.signal.aborted)return;
+    PT.data=rows;PT.bounds=eb;PT.z=z;PT.cats=ck;PT.ctrl=null;
+    placePoints();
+  }catch(e){if(!isAbort(e))console.warn('[points]',e.message)}
+}
+
+const _mc=document.createElement('canvas').getContext('2d'),_mw=new Map();
+function textW(txt,font){const k=font+'|'+txt;let w=_mw.get(k);if(w===undefined){_mc.font=font;w=_mc.measureText(txt).width;_mw.set(k,w)}return w}
+
+/* Taille des symboles selon le zoom (plus petits aux petites échelles) */
+function poiSize(z,prio){return(z<=14?15:z===15?16:z===16?17:z===17?19:z===18?21:23)+(prio>=70?2:0)}
+function geoScale(z){return z<=8?.75:z<=11?.88:z<=14?1:1.15}
+function ptSpec(r,z){
+  let sp;
+  if(r.src==='geoname_p'&&r.type!=='chefferie'){
+    const ms=GN_MK[r.type]||GN_MK._,k=geoScale(z),bw=Math.max(.5,ms.w*k),d=Math.max(4,Math.round(ms.r*2*k+bw*2)),st=glStyle(r.type,z);
+    sp={kind:'geo',iw:d,ih:d,ms,bw,st,txt:r.name?(st.u?r.name.toUpperCase():r.name):null,wrap:14,need:true,pos:['r','l','t','b']};
+  }else if(r.type==='chefferie'){
+    const n=poiSize(z,0);
+    sp={kind:'ico',em:'🏛️',iw:n,ih:n,st:glStyle('chefferie',z),txt:r.name,wrap:14,need:false,pos:['r','l','b']};
+  }else{
+    const n=poiSize(z,r.prio),showLbl=r.name&&(z>=17||z>=r.minz+2),ph=r.src==='poi_p'&&r.type==='pharmacy';
+    sp={kind:'ico',em:ph?PHARMA(Math.round(n*.95)):emojiFor(r),bare:ph,iw:n,ih:n,st:{s:z>=18?11:10,c:CATC[r.cat]||'#555'},txt:showLbl?r.name:null,wrap:18,need:false,pos:['b','r','l']};
+  }
+  if(sp.txt){
+    const font=`${sp.st.b?'bold ':''}${sp.st.s}px ${FF}`,lines=(ww(sp.txt,sp.wrap)||'').split('\n');
+    let w=0;for(const l of lines)w=Math.max(w,textW(l,font));
+    sp.lab={txt:lines.join('\n'),w:Math.ceil(w)+2,h:Math.ceil(lines.length*sp.st.s*1.15)};
+  }
+  return sp;
+}
+function labelBox(p,sp,pos){
+  const{w,h}=sp.lab,hw=sp.iw/2,hh=sp.ih/2;
+  if(pos==='r')return[p.x+hw+3,p.y-h/2,p.x+hw+3+w,p.y+h/2];
+  if(pos==='l')return[p.x-hw-3-w,p.y-h/2,p.x-hw-3,p.y+h/2];
+  if(pos==='b')return[p.x-w/2,p.y+hh+1,p.x+w/2,p.y+hh+1+h];
+  return[p.x-w/2,p.y-hh-1-h,p.x+w/2,p.y-hh-1];
+}
+function mkPoint(r,sp,pos){
+  let h=sp.kind==='geo'
+    ?`<span class="gd" style="background:${sp.ms.fc};border:${sp.bw}px solid ${sp.ms.c}"></span>`
+    :`<span class="pi${sp.bare?' bare':''}" style="font-size:${Math.round(sp.iw*.62)}px">${sp.em}</span>`;
+  if(pos){
+    const{w,h:lh}=sp.lab;let l,t,ta='left';
+    if(pos==='r'){l=sp.iw+3;t=(sp.ih-lh)/2}
+    else if(pos==='l'){l=-(w+3);t=(sp.ih-lh)/2;ta='right'}
+    else if(pos==='b'){l=(sp.iw-w)/2;t=sp.ih+1;ta='center'}
+    else{l=(sp.iw-w)/2;t=-(lh+1);ta='center'}
+    h+=`<span class="pl" style="left:${l}px;top:${t}px;width:${w}px;text-align:${ta};font:${sp.st.b?'bold ':''}${sp.st.s}px/1.15 ${FF};color:${sp.st.c}">${esc(sp.lab.txt)}</span>`;
+  }
+  const mk=L.marker([r.lat,r.lon],{icon:L.divIcon({className:'kmk',html:h,iconSize:[sp.iw,sp.ih],iconAnchor:[sp.iw/2,sp.ih/2]}),pane:r.src==='geoname_p'?'pGeo':'pPOI',keyboard:false});
+  mk.on('click',()=>{if(ADM.mode==='edit'){admPick(r.src,r.gid);return}if(ADM.mode==='add')return;
+    L.popup({offset:[0,-sp.ih/2]}).setLatLng(mk.getLatLng()).setContent(sp.kind==='geo'?popup(r.name,r.type):rpop(r.name,r.type==='chefferie'?'Chefferie':r.type,sp.em)).openOn(map)});
+  return mk;
+}
+
+function placePoints(){
+  const z=map.getZoom(),cats=new Set(activeCats()),S=64,grid=new Map();
+  const hit=b=>{for(let gx=Math.floor(b[0]/S);gx<=Math.floor(b[2]/S);gx++)for(let gy=Math.floor(b[1]/S);gy<=Math.floor(b[3]/S);gy++){const a=grid.get(gx+','+gy);if(a)for(const o of a)if(b[0]<o[2]&&b[2]>o[0]&&b[1]<o[3]&&b[3]>o[1])return true}return false};
+  const put=b=>{for(let gx=Math.floor(b[0]/S);gx<=Math.floor(b[2]/S);gx++)for(let gy=Math.floor(b[1]/S);gy<=Math.floor(b[3]/S);gy++){const k=gx+','+gy;if(!grid.has(k))grid.set(k,[]);grid.get(k).push(b)}};
+  const keep=new Map();
+  for(const r of PT.data){                       // déjà trié par priorité décroissante
+    if(r.minz>z||!cats.has(r.cat))continue;
+    const sp=ptSpec(r,z),p=map.latLngToLayerPoint([r.lat,r.lon]);
+    const ib=[p.x-sp.iw/2-2,p.y-sp.ih/2-2,p.x+sp.iw/2+2,p.y+sp.ih/2+2];
+    if(!ADM.showAll&&hit(ib))continue;
+    let pos=null,lb=null;
+    if(sp.lab)for(const c of sp.pos){const b=labelBox(p,sp,c);if(!hit(b)){pos=c;lb=b;break}}
+    if(!pos&&sp.need&&!ADM.showAll)continue;
+    put(ib);if(lb)put(lb);
+    const id=r.src+':'+r.gid;
+    keep.set(id,{r,sp,pos,sig:z+'|'+r.lat+','+r.lon+'|'+(pos||'')+'|'+(sp.lab?sp.lab.txt:'')});
+  }
+  for(const[id,o]of PLACED)if(!keep.has(id)||keep.get(id).sig!==o.sig){map.removeLayer(o.mk);PLACED.delete(id)}
+  for(const[id,o]of keep)if(!PLACED.has(id)){const mk=mkPoint(o.r,o.sp,o.pos).addTo(map);PLACED.set(id,{mk,sig:o.sig})}
+}
+
+/* ═══════ CONFIGURATION DES COUCHES ═══════
+   tile : couche tuilée via get_tile (layer = nom côté serveur, cm = multiplicateur de cellule)
+   pt   : catégorie de points (zooms d'apparition dans la table map_point_rules)
+   st   : couche statique chargée une fois */
+const CFG={
+  roads:      {minZ:7, on:true,  grp:'Transport',          lbl:'Routes',               ico:'🛣️', tile:true},
+  railway:    {minZ:10,on:false, grp:'Transport',          lbl:'Voies ferrées',        ico:'🚂', st:true},
+  landuse:    {minZ:10,on:true,  grp:'Occupation du sol',  lbl:'Zones urbaines',       ico:'🌾', tile:true},
+  natural:    {minZ:10,on:true,  grp:'Occupation du sol',  lbl:'Zones naturelles',     ico:'🌳', tile:true},
+  water_a:    {minZ:7, on:true,  grp:'Hydrographie',       lbl:'Plans d\'eau',         ico:'💧', tile:true},
+  water_l:    {minZ:9, on:true,  grp:'Hydrographie',       lbl:'Cours d\'eau',         ico:'🌊', tile:true},
+  buildings:  {minZ:14,on:true,  grp:'Bâtiments',          lbl:'Bâtiments (3D)',       ico:'🏠', tile:true,
+               cell:z=>z<=14?.02:z===15?.01:z===16?.005:csz(z)},
+  regions:    {minZ:6, on:true,  grp:'Limites admin',      lbl:'Régions',              ico:'🗺️', st:true},
+  depts:      {minZ:9, on:false, grp:'Limites admin',      lbl:'Départements',         ico:'📍', st:true},
+  arronds:    {minZ:10,on:true,  grp:'Limites admin',      lbl:'Arrondissements',      ico:'📌', st:true},
+  geoname:    {minZ:5, on:true,  grp:'Localités',          lbl:'Villes & villages',    ico:'🏘️', pt:true},
+  poi_sante:  {minZ:5, on:true,  grp:'Points d\'intérêt',  lbl:'Santé',               ico:'🏥', pt:true},
+  poi_edu:    {minZ:5, on:true,  grp:'Points d\'intérêt',  lbl:'Éducation',           ico:'🏫', pt:true},
+  poi_hotel:  {minZ:5, on:true,  grp:'Points d\'intérêt',  lbl:'Hébergement',         ico:'🏨', pt:true},
+  poi_admin:  {minZ:5, on:true,  grp:'Points d\'intérêt',  lbl:'Administration',      ico:'🏛️', pt:true},
+  transport:  {minZ:5, on:true,  grp:'Points d\'intérêt',  lbl:'Aéroports & gares',   ico:'✈️', pt:true},
+  poi_finance:{minZ:5, on:false, grp:'Points d\'intérêt',  lbl:'Finance',             ico:'🏦', pt:true},
+  poi_food:   {minZ:5, on:false, grp:'Points d\'intérêt',  lbl:'Restauration',        ico:'🍽️', pt:true},
+  poi_shop:   {minZ:5, on:false, grp:'Points d\'intérêt',  lbl:'Commerce',            ico:'🛍️', pt:true},
+  poi_loisir: {minZ:5, on:false, grp:'Points d\'intérêt',  lbl:'Loisirs & tourisme',  ico:'🎭', pt:true},
+  poi_auto:   {minZ:5, on:false, grp:'Points d\'intérêt',  lbl:'Automobile',          ico:'🚗', pt:true},
+  pow:        {minZ:5, on:false, grp:'Points d\'intérêt',  lbl:'Lieux de culte',      ico:'⛪', pt:true},
+  traffic:    {minZ:5, on:false, grp:'Points d\'intérêt',  lbl:'Stations & parking',  ico:'⛽', pt:true},
+  water_pt:   {minZ:5, on:false, grp:'Points d\'intérêt',  lbl:'Points d\'eau',       ico:'🚰', pt:true},
+  poi_divers: {minZ:5, on:false, grp:'Points d\'intérêt',  lbl:'Divers',              ico:'📍', pt:true},
+  poi_a:      {minZ:14,on:true,  grp:'Occupation du sol',  lbl:'Équipements (zones)', ico:'⚽', tile:true,cm:2},
+  transport_a:{minZ:12,on:true,  grp:'Transport',          lbl:'Zones aéroportuaires',ico:'🛬', tile:true,cm:4},
+  traffic_a:  {minZ:15,on:true,  grp:'Transport',          lbl:'Parkings (zones)',    ico:'🅿️', tile:true,cm:2},
+  coastline:  {minZ:8, on:true,  grp:'Hydrographie',       lbl:'Trait de côte',       ico:'🏖️', tile:true,cm:4},
+  misc:       {minZ:16,on:false, grp:'Divers',             lbl:'Clôtures & murs',     ico:'🧱', tile:true},
+};
+const STATIC_LOADERS={
+  regions:  ()=>ldAdmin('regions','nom_region','#c03080',2.5,'14,7','pA2','id_region'),
+  depts:    ()=>ldAdmin('departements','nom_departement','#8050b0',1.5,'8,4','pA1','id_departement'),
+  arronds:  ()=>ldAdmin('arrondissements','nom_arrondissement','#d060b0',1,'5,3','pA0','id_arrondissement'),
+  railway:  ()=>ldRailway(),
+};
+
+/* ═══════ RAFRAÎCHISSEMENT ═══════ */
+let rTimer=null;
+async function refresh(){
+  const z=map.getZoom(),tasks=[];
+  for(const[k,cfg]of Object.entries(CFG)){
+    const vis=cfg.on&&z>=cfg.minZ;
+    if(cfg.tile){if(!vis){removeTL(k);continue}tasks.push(refreshTL(k,z))}
+    else if(cfg.st){
+      if(!vis){if(ST[k].layer){map.removeLayer(ST[k].layer);ST[k].layer=null}continue}
+      if(!ST[k].layer)tasks.push(loadST(k,STATIC_LOADERS[k]));
+    }
+  }
+  tasks.push(loadPoints());
+  await Promise.allSettled(tasks);
+}
+function sched(){clearTimeout(rTimer);rTimer=setTimeout(refresh,120)}
+map.on('moveend',sched);
+map.on('zoomend',placePoints);   // replacement immédiat avec les points déjà chargés
+
+/* ═══════ LÉGENDE ═══════ */
+const LEG={
+  'Transport':[
+    {t:'line',c:'#bd0026',w:6,l:'Autoroute'},{t:'line',c:'#f0a096',w:5,l:'Trunk'},
+    {t:'line',c:'#6a7f84',w:4.5,l:'Primaire'},{t:'line',c:'#afb6bf',w:4,l:'Secondaire'},
+    {t:'line',c:'#ffffb2',w:3.5,l:'Tertiaire',o:'#999'},{t:'line',c:'#fff',w:3,l:'Résidentielle',o:'#aaa'},
+    {t:'line',c:'#7d561c',w:1.5,l:'Piste',d:1},{t:'line',c:'#b56c3b',w:1,l:'Sentier',d:1},
+    {t:'line',c:'#666',w:1.5,l:'Voie ferrée',d:1},
+    {t:'fill',c:'#988978',l:'Zone aéroportuaire'},{t:'fill',c:'#ebd5ee',l:'Apron / taxiway'},
+  ],
+  'Occupation du sol':[
+    {t:'fill',c:'#a5cc96',l:'Forêt'},{t:'fill',c:'#cdeaa4',l:'Parc'},{t:'fill',c:'#cbf1a6',l:'Herbe'},{t:'fill',c:'#d3f87b',l:'Prairie'},
+    {t:'fill',c:'#ffebd4',l:'Cultures'},{t:'fill',c:'#f3d7a2',l:'Ferme'},{t:'fill',c:'#a2eb8e',l:'Verger'},
+    {t:'fill',c:'#dbded7',l:'Résidentiel'},{t:'fill',c:'#f3d0d1',l:'Commercial'},{t:'fill',c:'#eddfeb',l:'Industriel'},
+    {t:'fill',c:'#c8dead',l:'Cimetière'},{t:'fill',c:'#bcc3c3',l:'Carrière'},{t:'fill',c:'#31f241',l:'Réserve naturelle'},
+    {t:'fill',c:'#98dabc',l:'Terrain de sport'},{t:'fill',c:'#acd3dd',l:'Piscine'},{t:'fill',c:'#e0e5e6',l:'Parking'},
+  ],
+  'Hydrographie':[
+    {t:'fill',c:'#13b1d8',l:'Eau'},{t:'fill',c:'#2f4950',l:'Quai / barrage'},
+    {t:'line',c:'#2dcdf1',w:2.5,l:'Rivière'},{t:'line',c:'#1cbfe3',w:1.3,l:'Ruisseau'},{t:'line',c:'#13b1d8',w:.8,l:'Canal'},
+    {t:'line',c:'#4fb5c8',w:1.5,l:'Trait de côte'},
+  ],
+  'Bâtiments':[{t:'fill',c:BLD_F,o:BLD_O,l:'Bâtiment (ombre 3D) — dès z14'}],
+  'Limites admin':[
+    {t:'line',c:'#c03080',w:2.5,l:'Région',d:1},{t:'line',c:'#8050b0',w:1.5,l:'Département',d:1},{t:'line',c:'#d060b0',w:1,l:'Arrondissement',d:1},
+  ],
+  'Localités':[
+    {t:'dot',c:'#000',r:7,l:'Ville (city)'},{t:'dot',c:'#debb83',r:5,l:'Town'},{t:'dot',c:'#ee7686',r:3.5,l:'Village'},
+    {t:'dot',c:'#729b6f',r:2.5,l:'Hameau'},{t:'icon',e:'🏛️',l:'Chefferie'},
+  ],
+  'Points d\'intérêt':[
+    {t:'icon',e:'🏥',l:'Hôpital (z14) / clinique (z16)'},{t:'icon',e:PHARMA(14),l:'Pharmacie (z16)'},{t:'icon',e:'🎓',l:'Université (z14)'},{t:'icon',e:'🏫',l:'École (z16)'},
+    {t:'icon',e:'🏛️',l:'Mairie (z15) / préfecture (z16)'},{t:'icon',e:'👮',l:'Police / gendarmerie (z16)'},{t:'icon',e:'🏨',l:'Hôtel (z16)'},
+    {t:'icon',e:'✈️',l:'Aéroport (z9)'},{t:'icon',e:'🚂',l:'Gare (z13)'},{t:'icon',e:'🛍️',l:'Marché (z15)'},{t:'icon',e:'🍽️',l:'Restaurant (z17)'},
+    {t:'icon',e:'⛪',l:'Église / 🕌 mosquée (z16)'},{t:'icon',e:'⛽',l:'Station essence (z16)'},{t:'icon',e:'🏦',l:'Banque (z16)'},
+  ],
+};
+
+/* ═══════ PANNEAU DES COUCHES ═══════ */
+function buildPanel(){
+  const el=document.getElementById('lp');
+  const groups=[];const gMap={};
+  for(const[k,c]of Object.entries(CFG)){if(!gMap[c.grp]){gMap[c.grp]={name:c.grp,items:[]};groups.push(gMap[c.grp])}gMap[c.grp].items.push({k,...c})}
+  let h='';
+  for(const g of groups){
+    const gid=g.name.replace(/[^a-z]/gi,'');
+    h+=`<div class="lg-h" data-g="${gid}"><span class="lg-c" data-g="${gid}">▶</span> ${g.name}</div>`;
+    h+=`<div class="lg-b" data-g="${gid}">`;
+    for(const i of g.items)h+=`<div class="lpi" data-k="${i.k}"><div class="lt${i.on?' on':''}"></div><div class="ld">${i.ico}</div><span>${i.lbl}</span></div>`;
+    const leg=LEG[g.name];
+    if(leg){h+='<div class="lsep">Légende</div>';for(const l of leg){
+      if(l.t==='fill')h+=`<div class="lty"><div class="lty-d" style="background:${l.c}${l.o?';border-color:'+l.o:''}"></div>${l.l}</div>`;
+      else if(l.t==='line')h+=`<div class="lty"><div class="lty-l" style="width:${Math.max(14,l.w*4)}px;background:${l.c}${l.o?';border:1px solid '+l.o:''}${l.d?';background:repeating-linear-gradient(90deg,'+l.c+' 0,'+l.c+' 4px,transparent 4px,transparent 6px)':''}"></div>${l.l}</div>`;
+      else if(l.t==='dot')h+=`<div class="lty"><div style="width:${l.r*2}px;height:${l.r*2}px;border-radius:50%;background:${l.c};flex-shrink:0"></div>${l.l}</div>`;
+      else if(l.t==='icon')h+=`<div class="lty"><span style="font-size:14px">${l.e}</span>${l.l}</div>`;
+    }}
+    h+='</div>';
+  }
+  el.innerHTML=satPanelHtml()+h;
+  el.querySelectorAll('.lg-h').forEach(hdr=>{hdr.onclick=()=>{const gid=hdr.dataset.g;const body=el.querySelector(`.lg-b[data-g="${gid}"]`);const ch=hdr.querySelector('.lg-c');body.classList.toggle('open');ch.classList.toggle('open');ch.textContent=body.classList.contains('open')?'▼':'▶'}});
+  bindSatPanel();
+  el.querySelectorAll('.lpi').forEach(li=>{li.onclick=e=>{
+    e.stopPropagation();const k=li.dataset.k,t=li.querySelector('.lt');t.classList.toggle('on');
+    const c=CFG[k];c.on=t.classList.contains('on');
+    if(c.pt){placePoints();sched();return}
+    if(!c.on){if(c.tile)removeTL(k);else if(ST[k]?.layer){map.removeLayer(ST[k].layer);ST[k].layer=null}}else sched();
+  }});
+}
+document.getElementById('lb').onclick=()=>document.getElementById('lp').classList.toggle('on');
+
+/* ═══════ RECHERCHE ═══════ */
+let sto,marker;const si=document.getElementById('si'),sre=document.getElementById('sre'),cxe=document.getElementById('cx');let selI=-1;
+function sem(tp,src){if(src==='region')return'🗺️';if(src==='dept')return'📍';if(src==='arrond')return'📌';if(src==='geoname')return tp==='city'?'🏙️':tp==='town'?'🏘️':tp==='chefferie'?'🏛️':'🏠';if(src==='poi')return IC[tp]||'📍';if(src==='pow')return PW[tp]||'⛪';return'📍'}
+si.oninput=()=>{const v=si.value.trim();cxe.style.display=v?'block':'none';if(v.length<2){sre.classList.remove('on');return}clearTimeout(sto);sto=setTimeout(()=>doSearch(v),250)};
+cxe.onclick=()=>{si.value='';cxe.style.display='none';sre.classList.remove('on');if(marker){map.removeLayer(marker);marker=null}};
+
+async function doSearch(v){
+  const e=encodeURIComponent(v.replace(/[*,()]/g,' '));
+  const[geo,poi,arr,dep,reg,pow,addr]=await Promise.all([
+    rest('geoname_p',`name=ilike.*${e}*&select=gid,name,type,geom&limit=10`).catch(()=>[]),
+    rest('poi_p',`name=ilike.*${e}*&select=gid,name,type,geom&limit=10`).catch(()=>[]),
+    rest('arrondissements',`nom_arrondissement=ilike.*${e}*&select=id_arrondissement,nom_arrondissement,geom&limit=5`).catch(()=>[]),
+    rest('departements',`nom_departement=ilike.*${e}*&select=id_departement,nom_departement,geom&limit=3`).catch(()=>[]),
+    rest('regions',`nom_region=ilike.*${e}*&select=id_region,nom_region,geom&limit=3`).catch(()=>[]),
+    rest('pow_p',`name=ilike.*${e}*&select=gid,name,type,geom&limit=5`).catch(()=>[]),
+    rest('address_p',`name=ilike.*${e}*&select=gid,name,street,city,geom&limit=5`).catch(()=>[])]);
+  const R=[],arrOk=a=>Array.isArray(a)?a:[];
+  arrOk(reg).forEach(r=>R.push({n:r.nom_region,t:'Région',src:'region',g:r.geom,bb:1,tp:null}));
+  arrOk(dep).forEach(r=>R.push({n:r.nom_departement,t:'Département',src:'dept',g:r.geom,bb:1,tp:null}));
+  arrOk(arr).forEach(r=>R.push({n:r.nom_arrondissement,t:'Arrondissement',src:'arrond',g:r.geom,bb:1,tp:null}));
+  arrOk(geo).forEach(r=>R.push({n:r.name,t:r.type||'Localité',src:'geoname',g:r.geom,tp:r.type}));
+  arrOk(poi).forEach(r=>R.push({n:r.name,t:r.type||'POI',src:'poi',g:r.geom,tp:r.type}));
+  arrOk(pow).forEach(r=>R.push({n:r.name,t:r.type||'Lieu de culte',src:'pow',g:r.geom,tp:r.type}));
+  arrOk(addr).forEach(r=>R.push({n:r.name||r.street,t:r.city||'Adresse',src:'address',g:r.geom,tp:null}));
+  if(!R.length){sre.innerHTML='<div class="sr-e">Aucun résultat</div>'}
+  else{sre.innerHTML=R.slice(0,15).map((r,i)=>`<div class="sr" data-i="${i}"><div class="sr-i">${sem(r.tp,r.src)}</div><div><div class="sr-n">${esc(r.n||'—')}</div><div class="sr-m">${esc((r.t||'').replace(/_/g,' '))}</div></div></div>`).join('');sre.querySelectorAll('.sr').forEach(el=>{el.onclick=()=>{goTo(R[+el.dataset.i]);sre.classList.remove('on')}})}
+  sre.classList.add('on');selI=-1;
+}
+
+function goTo(r){if(marker){map.removeLayer(marker);marker=null}if(r.bb&&r.g){try{map.fitBounds(L.geoJSON(r.g).getBounds(),{padding:[40,40],maxZoom:12})}catch(e){}return}const co=c1(r.g);if(!co)return;marker=L.circleMarker([co[1],co[0]],{radius:8,color:'#2563eb',fillColor:'#60a5fa',fillOpacity:.3,weight:2.5,pane:'pPOI'}).addTo(map);marker.bindPopup(rpop(r.n,r.t,sem(r.tp,r.src))).openPopup();map.setView([co[1],co[0]],16,{animate:true})}
+si.onkeydown=e=>{const items=sre.querySelectorAll('.sr');if(e.key==='ArrowDown'){e.preventDefault();selI=Math.min(selI+1,items.length-1)}else if(e.key==='ArrowUp'){e.preventDefault();selI=Math.max(selI-1,0)}else if(e.key==='Enter'&&selI>=0){items[selI]?.click();return}else if(e.key==='Escape'){sre.classList.remove('on');si.blur();return}else return;items.forEach(i=>i.classList.remove('sel'));items[selI]?.classList.add('sel');items[selI]?.scrollIntoView({block:'nearest'})};
+document.onclick=e=>{if(!e.target.closest('.sbox')&&!e.target.closest('.lpan')&&!e.target.closest('.lbtn')){sre.classList.remove('on');selI=-1}};
+
+map.on('moveend',()=>{const z=map.getZoom(),c=map.getCenter();document.getElementById('inf').textContent=`${c.lat.toFixed(4)}°N  ${c.lng.toFixed(4)}°E · z${z} · 1:${Math.round(559082264*Math.cos(c.lat*Math.PI/180)/Math.pow(2,z)).toLocaleString('fr-FR')}`});
+map.on('locationfound',e=>{if(marker)map.removeLayer(marker);marker=L.circleMarker(e.latlng,{radius:7,color:'#2563eb',fillColor:'#60a5fa',fillOpacity:.5,weight:2,pane:'pPOI'}).addTo(map).bindPopup('Votre position').openPopup()});
+
+/* ═══════ ADMINISTRATION (édition des données) ═══════
+   Connexion par Supabase Auth. Les écritures passent par les fonctions km_save_feature /
+   km_delete_feature, qui vérifient côté serveur que le compte figure dans kamermap_admins,
+   puis journalisent chaque action dans kamermap_edit_log. */
+const AUTH='https://auqdkvyrlryfffcncwha.supabase.co/auth/v1';
+const ADM={session:null,admin:false,mode:null,sel:null,add:null,edit:null,busy:false,showAll:false,msg:null,types:{},delArm:false,geomMode:null};
+
+/* Tables éditables : libellé, géométrie (pt / ln / pg), couche d'affichage à rafraîchir */
+const TBL_INFO={
+  geoname_p:{l:'Localités',g:'pt',k:'pt'},poi_p:{l:'Points d\'intérêt',g:'pt',k:'pt'},pow_p:{l:'Lieux de culte',g:'pt',k:'pt'},
+  transport_p:{l:'Transport (points)',g:'pt',k:'pt'},traffic_p:{l:'Stations & parkings (points)',g:'pt',k:'pt'},water_p:{l:'Points d\'eau',g:'pt',k:'pt'},
+  address_p:{l:'Adresses',g:'pt',k:null},
+  road_cameroun:{l:'Routes',g:'ln',k:'roads'},water_l_2026:{l:'Cours d\'eau',g:'ln',k:'water_l'},railway_l:{l:'Voies ferrées',g:'ln',k:'railway'},
+  misc_l:{l:'Clôtures & murs',g:'ln',k:'misc'},coastline_l:{l:'Trait de côte',g:'ln',k:'coastline'},
+  buildings_a_2026:{l:'Bâtiments',g:'pg',k:'buildings'},landuse_cameroun:{l:'Occupation du sol',g:'pg',k:'landuse'},natural_a:{l:'Zones naturelles',g:'pg',k:'natural'},
+  water_a:{l:'Plans d\'eau',g:'pg',k:'water_a'},poi_a:{l:'Équipements (zones)',g:'pg',k:'poi_a'},transport_a:{l:'Zones de transport',g:'pg',k:'transport_a'},
+  traffic_a:{l:'Parkings (zones)',g:'pg',k:'traffic_a'},
+  regions:{l:'Régions',g:'pg',k:'regions'},departements:{l:'Départements',g:'pg',k:'depts'},arrondissements:{l:'Arrondissements',g:'pg',k:'arronds'},
+};
+const TBL_GROUPS=[
+  ['Points',['poi_p','geoname_p','pow_p','transport_p','traffic_p','water_p','address_p']],
+  ['Lignes',['road_cameroun','water_l_2026','railway_l','misc_l','coastline_l']],
+  ['Surfaces',['buildings_a_2026','landuse_cameroun','natural_a','water_a','poi_a','transport_a','traffic_a']],
+  ['Limites administratives',['regions','departements','arrondissements']],
+];
+const NOTYPE=new Set(['coastline_l','regions','departements','arrondissements']);
+const ADMIN_LIM=new Set(['regions','departements','arrondissements']);
+const CAT_L=Object.fromEntries(Object.entries(CFG).filter(([k,c])=>c.pt).map(([k,c])=>[k,c.lbl]));
+const EDIT_STYLE={color:'#ff6a00',weight:3,opacity:1,dashArray:'6,4',fillColor:'#ff6a00',fillOpacity:.15};
+const editIcon=()=>L.divIcon({className:'',html:'<div class="edit-pt"></div>',iconSize:[18,18],iconAnchor:[9,9]});
+
+if(map.pm){
+  map.pm.setGlobalOptions({panes:{vertexPane:'pVtx',layerPane:'pEdit',markerPane:'pVtx'},snappable:false,allowSelfIntersection:true});
+  try{map.pm.setLang('fr')}catch(e){}
+}
+
+/* ─── Authentification (Supabase Auth : mot de passe + code à usage unique TOTP) ─── */
+async function authReq(path,body,tok,method){
+  const r=await fetch(AUTH+path,{method:method||'POST',headers:{apikey:AK,'Content-Type':'application/json',...(tok?{Authorization:'Bearer '+tok}:{})},body:method==='DELETE'?undefined:JSON.stringify(body||{})});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(j.error_description||j.msg||j.message||j.error||('Erreur '+r.status));
+  return j;
+}
+async function authGet(path){
+  const r=await fetch(AUTH+path,{headers:{apikey:AK,Authorization:'Bearer '+await token()}});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(j.msg||j.message||('Erreur '+r.status));
+  return j;
+}
+function setSession(j){
+  ADM.session={at:j.access_token,rt:j.refresh_token,exp:Date.now()+((+j.expires_in||3600)-60)*1000,email:j.user?.email||ADM.session?.email};
+  try{sessionStorage.setItem('km_sess',JSON.stringify(ADM.session))}catch(e){}
+}
+async function token(){
+  if(!ADM.session)throw new Error('Session expirée, reconnectez-vous.');
+  if(Date.now()>ADM.session.exp)setSession(await authReq('/token?grant_type=refresh_token',{refresh_token:ADM.session.rt}));
+  return ADM.session.at;
+}
+async function arpc(fn,p){
+  const t=await token();
+  const r=await fetch(`${SB}/rpc/${fn}`,{method:'POST',headers:{apikey:AK,Authorization:'Bearer '+t,'Content-Type':'application/json'},body:JSON.stringify(p)});
+  const j=await r.json().catch(()=>null);
+  if(!r.ok)throw new Error((j&&(j.message||j.hint))||('Erreur '+r.status));
+  return j;
+}
+async function logout(){
+  if(ADM.session){try{await authReq('/logout',{},ADM.session.at)}catch(e){}}
+  ADM.session=null;ADM.admin=false;try{sessionStorage.removeItem('km_sess')}catch(e){}
+  admExitMode();ADM.mode=null;ADM.msg=null;
+  document.getElementById('map').classList.remove('map-edit');placePoints();renderAdm();
+}
+function errFr(m){
+  m=String(m||'');
+  if(/invalid login/i.test(m))return'E-mail ou mot de passe incorrect.';
+  if(/not confirmed/i.test(m))return'Adresse e-mail non confirmée.';
+  if(/invalid totp|invalid code|code.*invalid|expired.*challenge|challenge.*expired/i.test(m))return'Code incorrect ou expiré. Saisissez le code actuellement affiché.';
+  if(/same.*password|different from the old/i.test(m))return'Le nouveau mot de passe doit être différent de l\'ancien.';
+  if(/password.*(at least|characters|weak)/i.test(m))return'Mot de passe trop faible : au moins 8 caractères, avec lettres et chiffres.';
+  if(/rate limit|too many/i.test(m))return'Trop de tentatives. Patientez quelques minutes avant de réessayer.';
+  if(/redirect/i.test(m))return'Adresse de retour non autorisée : ajoutez l\'adresse de KamerMap dans Supabase (Authentication > URL Configuration).';
+  if(/aal2|mfa/i.test(m))return'Vérification en deux étapes requise.';
+  return m;
+}
+
+/* ─── Fenêtre de connexion (étapes : login, mfa, enroll, forgot, reset-mfa, reset) ─── */
+const $=id=>document.getElementById(id);
+const LG={step:'login',factor:null,totp:null,msg:null,ok:null,busy:false,after:null};
+function openLogin(step,msg,ok){LG.step=step||'login';LG.msg=msg||null;LG.ok=ok||null;$('lgm').classList.add('on');renderLogin()}
+function closeLogin(){$('lgm').classList.remove('on');LG.msg=LG.ok=null}
+
+/* Après le mot de passe (session aal1) : code si un authentificateur existe, sinon activation obligatoire */
+async function afterPassword(){
+  const w=await arpc('km_whoami',{});
+  if(!w||!w.listed){await logout();throw new Error('Ce compte n\'a pas les droits d\'administration.')}
+  if(w.admin)return finishLogin();
+  const u=await authGet('/user'),fs=(u.factors||[]).filter(f=>f.factor_type==='totp');
+  const v=fs.find(f=>f.status==='verified');
+  if(v){LG.factor=v.id;LG.step='mfa'}
+  else{
+    for(const f of fs){try{await authReq('/factors/'+f.id,null,await token(),'DELETE')}catch(e){}}   // essais d'activation inachevés
+    const e=await authReq('/factors',{factor_type:'totp',friendly_name:'KamerMap '+new Date().toISOString().slice(0,16),issuer:'KamerMap'},await token());
+    LG.factor=e.id;LG.totp=e.totp;LG.step='enroll';
+  }
+  renderLogin();
+}
+async function verifyCode(code){
+  const c=await authReq(`/factors/${LG.factor}/challenge`,{},await token());
+  setSession(await authReq(`/factors/${LG.factor}/verify`,{challenge_id:c.id,code},await token()));   // session aal2
+}
+async function finishLogin(){
+  const w=await arpc('km_whoami',{});
+  if(!w||!w.admin)throw new Error('Vérification en deux étapes requise.');
+  ADM.admin=true;closeLogin();renderAdm();
+}
+
+function renderLogin(){
+  const s=LG.step;let h='';
+  const msg=(LG.msg?`<div class="adm-msg err">${esc(LG.msg)}</div>`:'')+(LG.ok?`<div class="adm-msg ok">${esc(LG.ok)}</div>`:'');
+  const codeIn=`<label class="fi">Code à 6 chiffres<input id="lgk" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required placeholder="000000"></label>`;
+  const btns=(lbl,cancel='Annuler')=>`<div class="adm-row"><button type="button" class="bt" id="lgc">${cancel}</button><button type="submit" class="bt pr" id="lgs"${LG.busy?' disabled':''}>${lbl}</button></div>`;
+  if(s==='login')h=`<h3>Connexion administrateur</h3><p>Réservé aux comptes autorisés à modifier les données de KamerMap.</p>
+    <label class="fi">E-mail<input type="email" id="lge" required autocomplete="username" value="${esc(ADM.session?.email||LG.email||'')}"></label>
+    <label class="fi">Mot de passe<input type="password" id="lgp" required autocomplete="current-password"></label>
+    ${msg}${btns('Se connecter')}<a class="lnk" id="lgf2">Mot de passe oublié ?</a>`;
+  else if(s==='mfa')h=`<h3>Vérification en deux étapes</h3><p>Saisissez le code affiché par votre application d'authentification (Google Authenticator, Microsoft Authenticator, Authy…).</p>${codeIn}${msg}${btns('Valider')}`;
+  else if(s==='enroll')h=`<h3>Activer la vérification en deux étapes</h3>
+    <p>Obligatoire pour modifier les données. <b>1.</b> Dans votre application d'authentification, ajoutez un compte en scannant ce QR code.</p>
+    <div class="qr"><img alt="QR code" src="${esc(LG.totp?.qr_code||'')}"></div>
+    <p>Ou saisissez cette clé manuellement :</p><div class="secret">${esc((LG.totp?.secret||'').replace(/(.{4})/g,'$1 ').trim())}</div>
+    <p><b>2.</b> Saisissez le code à 6 chiffres affiché par l'application.</p>${codeIn}${msg}${btns('Activer')}`;
+  else if(s==='forgot')h=`<h3>Mot de passe oublié</h3><p>Indiquez l'e-mail du compte : vous recevrez un lien pour choisir un nouveau mot de passe.</p>
+    <label class="fi">E-mail<input type="email" id="lge" required autocomplete="username" value="${esc(ADM.session?.email||LG.email||'')}"></label>${msg}${LG.ok?`<div class="adm-row"><button type="button" class="bt pr" id="lgc">Fermer</button></div>`:btns('Envoyer le lien')}`;
+  else if(s==='reset-mfa')h=`<h3>Nouveau mot de passe</h3><p>Pour sécuriser la réinitialisation, saisissez d'abord le code de votre application d'authentification.</p>${codeIn}${msg}${btns('Continuer')}`;
+  else if(s==='reset')h=`<h3>${LG.after==='change'?'Changer le mot de passe':'Nouveau mot de passe'}</h3><p>Au moins 8 caractères, avec lettres et chiffres.</p>
+    <label class="fi">Nouveau mot de passe<input type="password" id="lgn" required minlength="8" autocomplete="new-password"></label>
+    <label class="fi">Confirmation<input type="password" id="lgn2" required minlength="8" autocomplete="new-password"></label>${msg}${btns('Enregistrer')}`;
+  $('lgf').innerHTML=h;
+  const c=$('lgc');if(c)c.onclick=cancelLogin;
+  const f2=$('lgf2');if(f2)f2.onclick=()=>openLogin('forgot');
+  setTimeout(()=>{const i=$('lgk')||$('lgn')||($('lge')&&!$('lge').value?$('lge'):$('lgp'))||$('lge');i&&i.focus()},50);
+}
+async function cancelLogin(){
+  const mid=['mfa','enroll','reset-mfa'].includes(LG.step)||(LG.step==='reset'&&LG.after!=='change');
+  closeLogin();if(mid&&!ADM.admin)await logout();     // pas de session à moitié vérifiée
+}
+$('lgf').onsubmit=async e=>{
+  e.preventDefault();if(LG.busy)return;
+  LG.busy=true;LG.msg=null;const b=$('lgs');if(b)b.disabled=true;
+  const code=($('lgk')?.value||'').replace(/\D/g,'');
+  try{
+    if(LG.step==='login'){LG.email=$('lge').value.trim();setSession(await authReq('/token?grant_type=password',{email:$('lge').value.trim(),password:$('lgp').value}));await afterPassword()}
+    else if(LG.step==='mfa'||LG.step==='enroll'){await verifyCode(code);LG.totp=null;await finishLogin()}
+    else if(LG.step==='forgot'){
+      const back=location.origin+location.pathname;
+      await authReq('/recover'+(/^https?:/.test(back)?'?redirect_to='+encodeURIComponent(back):''),{email:$('lge').value.trim()});
+      LG.ok='Si ce compte existe, un e-mail contenant un lien de réinitialisation vient d\'être envoyé. Le lien est valable une heure.';
+    }
+    else if(LG.step==='reset-mfa'){await verifyCode(code);LG.step='reset'}
+    else if(LG.step==='reset'){
+      const p1=$('lgn').value,p2=$('lgn2').value;
+      if(p1!==p2)throw new Error('Les deux mots de passe ne correspondent pas.');
+      if(p1.length<8||!/[a-zA-Z]/.test(p1)||!/\d/.test(p1))throw new Error('Mot de passe trop faible : au moins 8 caractères, avec lettres et chiffres.');
+      await authReq('/user',{password:p1},await token(),'PUT');
+      if(LG.after==='change'){closeLogin();ADM.msg={t:'ok',m:'Mot de passe modifié.'};renderAdm()}
+      else{LG.after=null;LG.ok='Mot de passe modifié.';await afterPassword()}
+    }
+  }catch(err){LG.msg=errFr(err.message)}
+  finally{LG.busy=false;if($('lgm').classList.contains('on'))renderLogin()}
+};
+$('admb').onclick=()=>{if(ADM.admin){$('adm').classList.toggle('on');return}openLogin('login')};
+
+/* Changer d'authentificateur (nouveau téléphone) : depuis une session aal2 */
+async function admNewFactor(){
+  try{
+    const u=await authGet('/user');
+    for(const f of(u.factors||[]).filter(f=>f.factor_type==='totp'))await authReq('/factors/'+f.id,null,await token(),'DELETE');
+    const e=await authReq('/factors',{factor_type:'totp',friendly_name:'KamerMap '+new Date().toISOString().slice(0,16),issuer:'KamerMap'},await token());
+    LG.factor=e.id;LG.totp=e.totp;ADM.admin=false;renderAdm();openLogin('enroll');
+  }catch(err){ADM.msg={t:'err',m:errFr(err.message)};renderAdm()}
+}
+
+/* Retour depuis le lien de réinitialisation reçu par e-mail, ou session encore ouverte dans l'onglet */
+async function admRestore(){
+  const hp=new URLSearchParams(location.hash.slice(1));
+  if(hp.get('error_code')||hp.get('error')||hp.get('type')==='recovery')history.replaceState(null,'',location.pathname+location.search);
+  if(hp.get('error_code')||hp.get('error')){
+    openLogin('forgot',hp.get('error_code')==='otp_expired'?'Le lien de réinitialisation a expiré ou a déjà servi. Demandez-en un nouveau.':(hp.get('error_description')||'Lien invalide.'));return;
+  }
+  if(hp.get('type')==='recovery'&&hp.get('access_token')){
+    setSession({access_token:hp.get('access_token'),refresh_token:hp.get('refresh_token'),expires_in:hp.get('expires_in')});
+    try{
+      const u=await authGet('/user');ADM.session.email=u.email;
+      const v=(u.factors||[]).find(f=>f.factor_type==='totp'&&f.status==='verified');
+      LG.after=null;if(v){LG.factor=v.id;openLogin('reset-mfa')}else openLogin('reset');
+    }catch(e){ADM.session=null;openLogin('forgot','Lien invalide ou expiré. Demandez-en un nouveau.')}
+    return;
+  }
+  let s=null;try{s=JSON.parse(sessionStorage.getItem('km_sess')||'null')}catch(e){}
+  if(!s)return;ADM.session=s;
+  try{const w=await arpc('km_whoami',{});if(w&&w.admin){ADM.admin=true;renderAdm()}else ADM.session=null}catch(e){ADM.session=null}
+}
+
+/* ─── Types d'une couche (classés par catégorie) ─── */
+async function loadTypes(tbl){
+  if(NOTYPE.has(tbl)||ADM.types[tbl])return;
+  try{ADM.types[tbl]=await rpc('km_layer_types',{tbl})}catch(e){ADM.types[tbl]=[]}
+}
+function typeOptions(tbl,cur,other){
+  const list=ADM.types[tbl]||[],groups=new Map();
+  for(const t of list){const g=t.cat?(CAT_L[t.cat]||t.cat):'Types existants';if(!groups.has(g))groups.set(g,[]);groups.get(g).push(t)}
+  let h=`<option value=""${!cur&&!other?' selected':''}>— sans type —</option>`;
+  if(cur&&!list.some(t=>t.type===cur))h+=`<option value="${esc(cur)}" selected>${esc(cur.replace(/_/g,' '))}</option>`;
+  for(const[g,ts]of groups)h+=`<optgroup label="${esc(g)}">`+ts.map(t=>`<option value="${esc(t.type)}"${t.type===cur&&!other?' selected':''}>${esc(t.type.replace(/_/g,' '))}${t.n?' ('+t.n+')':''}</option>`).join('')+'</optgroup>';
+  return h+`<option value="__autre"${other?' selected':''}>Autre type…</option>`;
+}
+function tblOptions(cur){
+  let h=`<option value="">— choisir une couche —</option>`;
+  for(const[g,ts]of TBL_GROUPS)h+=`<optgroup label="${g}">`+ts.map(t=>`<option value="${t}"${t===cur?' selected':''}>${esc(TBL_INFO[t].l)}</option>`).join('')+'</optgroup>';
+  return h;
+}
+
+/* ─── Calque d'édition (copie orange de l'objet) ─── */
+function editLayers(){const e=ADM.edit;return!e?[]:e instanceof L.LayerGroup?e.getLayers():[e]}
+function clearEdit(){
+  for(const l of editLayers()){if(l instanceof L.Marker){l.dragging&&l.dragging.disable()}else if(l.pm){l.pm.disable();l.pm.disableLayerDrag&&l.pm.disableLayerDrag()}}
+  if(ADM.edit)map.removeLayer(ADM.edit);
+  ADM.edit=null;ADM.geomMode=null;
+}
+function showEdit(geom,tbl){
+  clearEdit();
+  if(TBL_INFO[tbl].g==='pt'){
+    const c=geom.type==='MultiPoint'?geom.coordinates[0]:geom.coordinates;
+    ADM.edit=L.marker([c[1],c[0]],{icon:editIcon(),pane:'pVtx',draggable:true,autoPan:true}).addTo(map);
+    ADM.edit.dragging.disable();
+  }else{
+    ADM.edit=L.geoJSON(geom,{style:EDIT_STYLE,renderer:EDIT_R,pane:'pEdit',pmIgnore:false}).addTo(map);
+  }
+}
+function editGeom(tbl){
+  const e=ADM.edit;if(!e)return null;
+  if(e instanceof L.Marker){const p=e.getLatLng();return{type:'Point',coordinates:[+p.lng.toFixed(7),+p.lat.toFixed(7)]}}
+  const gs=editLayers().map(l=>l.toGeoJSON(7).geometry);
+  if(gs.length===1)return gs[0];
+  const coords=[];for(const g of gs){if(g.type.startsWith('Multi'))coords.push(...g.coordinates);else coords.push(g.coordinates)}
+  return{type:TBL_INFO[tbl].g==='pg'?'MultiPolygon':'MultiLineString',coordinates:coords};
+}
+function toggleGeom(a){
+  const was=ADM.geomMode,ls=editLayers();
+  for(const l of ls){if(l instanceof L.Marker){l.dragging&&l.dragging.disable()}else if(l.pm){l.pm.disable();l.pm.disableLayerDrag&&l.pm.disableLayerDrag()}}
+  ADM.geomMode=null;
+  if(was!==a){
+    for(const l of ls){
+      if(a==='move'&&l instanceof L.Marker)l.dragging.enable();
+      else if(a==='shape'&&l.pm)l.pm.enable({allowSelfIntersection:true,snappable:false});
+      else if(a==='drag'&&l.pm)l.pm.enableLayerDrag();
+    }
+    ADM.geomMode=a;
+  }
+  renderAdm();
+}
+
+/* ─── Sélection d'un objet (mode Modifier) ─── */
+async function admPick(tbl,gid){
+  if(ADM.busy||ADM.mode!=='edit')return;
+  clearEdit();ADM.msg=null;ADM.delArm=false;
+  ADM.sel={tbl,gid,loading:true};renderAdm();
+  try{
+    const[f]=await Promise.all([rpc('km_get_feature',{tbl,fid:gid}),loadTypes(tbl)]);
+    if(!ADM.sel||ADM.sel.gid!==gid||ADM.sel.tbl!==tbl)return;
+    if(!f){ADM.sel=null;admMsg('Objet introuvable (déjà supprimé ?).','err');return}
+    ADM.sel={tbl,gid,type:f.type?String(f.type).toLowerCase().trim():'',name:f.name||'',geom:f.geom};
+    showEdit(f.geom,tbl);renderAdm();
+  }catch(e){ADM.sel=null;admMsg('Lecture impossible : '+e.message,'err')}
+}
+
+/* ─── Dessin d'un nouvel objet (mode Ajouter) ─── */
+function startDraw(){
+  const a=ADM.add,g=TBL_INFO[a.tbl].g;
+  clearEdit();a.drawing=true;a.drawn=false;ADM.msg=null;renderAdm();
+  map.pm.enableDraw(g==='pt'?'Marker':g==='ln'?'Line':'Polygon',{
+    markerStyle:{icon:editIcon(),pmIgnore:false,draggable:false},
+    pathOptions:{...EDIT_STYLE,renderer:EDIT_R,pmIgnore:false},
+    templineStyle:{color:'#ff6a00',weight:2},hintlineStyle:{color:'#ff6a00',dashArray:'4,4',weight:2},
+    continueDrawing:false,snappable:false,allowSelfIntersection:true});
+}
+map.on('pm:create',e=>{
+  if(SH.drawing){SH.drawing=false;map.pm.disableDraw();shSetZone(e.layer);return}   // zone Sentinel-2
+  if(ADM.mode!=='add'||!ADM.add||!ADM.add.drawing){map.removeLayer(e.layer);return}
+  ADM.edit=e.layer;ADM.add.drawing=false;ADM.add.drawn=true;
+  if(e.layer instanceof L.Marker&&!e.layer.dragging)e.layer.options.draggable=false;
+  map.pm.disableDraw();renderAdm();
+});
+
+/* ─── Enregistrement / suppression ─── */
+function refreshFor(tbl){
+  const k=TBL_INFO[tbl].k;
+  if(k==='pt')PT.bounds=null;
+  else if(k&&CFG[k]?.tile){const tl=TL[k];if(tl&&tl.gen)tl.gen.z=-1}   // nouvelle génération, l'ancienne reste visible pendant le chargement
+  else if(k&&CFG[k]?.st&&ST[k].layer){map.removeLayer(ST[k].layer);ST[k].layer=null}
+  sched();
+}
+async function admSave(){
+  const isAdd=ADM.mode==='add',o=isAdd?ADM.add:ADM.sel;if(!o||!o.tbl)return;
+  const tbl=o.tbl,geom=editGeom(tbl);
+  if(!geom){admMsg('Dessinez d\'abord l\'objet sur la carte.','err');return}
+  const type=NOTYPE.has(tbl)?null:((o.other?(o.typeTxt||'').trim().toLowerCase().replace(/\s+/g,'_'):o.type)||null);
+  ADM.busy=true;renderAdm();
+  try{
+    const id=await arpc('km_save_feature',{tbl,fid:isAdd?null:o.gid,ftype:type,fname:(o.name||'').trim()||null,fgeom:geom});
+    clearEdit();ADM.types[tbl]=null;refreshFor(tbl);
+    if(isAdd)ADM.add={tbl,type:type||'',name:''};else ADM.sel=null;   // en ajout, on garde couche et type pour enchaîner
+    ADM.msg={t:'ok',m:`${isAdd?'Objet ajouté':'Modifications enregistrées'} — ${TBL_INFO[tbl].l} n° ${id}.`};
+    loadTypes(tbl).then(renderAdm);
+  }catch(e){ADM.msg={t:'err',m:'Échec : '+e.message}}
+  finally{ADM.busy=false;renderAdm()}
+}
+async function admDelete(){
+  if(!ADM.delArm){ADM.delArm=true;renderAdm();return}
+  const o=ADM.sel;ADM.busy=true;ADM.delArm=false;renderAdm();
+  try{await arpc('km_delete_feature',{tbl:o.tbl,fid:o.gid});clearEdit();ADM.sel=null;ADM.types[o.tbl]=null;refreshFor(o.tbl);ADM.msg={t:'ok',m:`Objet supprimé — ${TBL_INFO[o.tbl].l} n° ${o.gid}.`}}
+  catch(e){ADM.msg={t:'err',m:'Échec : '+e.message}}
+  finally{ADM.busy=false;renderAdm()}
+}
+function admMsg(m,t){ADM.msg={m,t};renderAdm()}
+function admExitMode(){clearEdit();if(map.pm)map.pm.disableDraw();ADM.sel=null;ADM.add=null;ADM.showAll=false;ADM.delArm=false}
+
+function admAction(a,el){
+  if(a!=='delete')ADM.delArm=false;
+  if(a==='pwd'){ADM.factorArm=false;LG.after='change';openLogin('reset');return}
+  if(a==='factor'){if(!ADM.factorArm){ADM.factorArm=true;renderAdm();return}ADM.factorArm=false;return admNewFactor()}
+  ADM.factorArm=false;
+  if(a==='logout')return logout();
+  if(a==='mode-edit'||a==='mode-add'){
+    const m=a.slice(5),same=ADM.mode===m;admExitMode();
+    ADM.mode=same?null:m;
+    if(ADM.mode==='add')ADM.add={tbl:'',type:'',name:''};
+    if(ADM.mode==='edit')ADM.showAll=true;
+    $('map').classList.toggle('map-edit',ADM.mode==='edit');
+    map.closePopup();ADM.msg=null;placePoints();renderAdm();return;
+  }
+  if(a==='showall'){ADM.showAll=el.checked;placePoints();return}
+  if(a==='cancel'){
+    clearEdit();if(map.pm)map.pm.disableDraw();
+    if(ADM.mode==='edit')ADM.sel=null;else if(ADM.add)ADM.add={tbl:ADM.add.tbl,type:ADM.add.type,name:''};
+    ADM.msg=null;renderAdm();return;
+  }
+  if(a==='save')return admSave();
+  if(a==='delete')return admDelete();
+  if(a==='draw')return startDraw();
+  if(a==='shape'||a==='drag'||a==='move')return toggleGeom(a);
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&ADM.mode&&!e.target.closest('input,select'))admAction('cancel')});
+
+/* ─── Panneau d'administration ─── */
+function featForm(tbl,o,isAdd){
+  let h='';
+  if(!isAdd)h+=`<div class="adm-hint" style="padding:5px 9px"><b>${esc(TBL_INFO[tbl].l)}</b> · n° ${o.gid}</div>`;
+  if(!NOTYPE.has(tbl)){
+    if(!ADM.types[tbl])h+=`<label class="fi">Type<select disabled><option>Chargement des types…</option></select></label>`;
+    else{
+      h+=`<label class="fi">Type<select data-f="type">${typeOptions(tbl,o.type,o.other)}</select></label>`;
+      if(o.other)h+=`<label class="fi">Nouveau type<input data-f="typeTxt" value="${esc(o.typeTxt||'')}" placeholder="ex. health_centre"></label>`;
+    }
+  }
+  h+=`<label class="fi">Nom<input data-f="name" value="${esc(o.name||'')}" placeholder="Sans nom"></label>`;
+  return h;
+}
+function geomButtons(tbl){
+  const m=ADM.geomMode;
+  if(TBL_INFO[tbl].g==='pt')return`<button class="bt${m==='move'?' on':''}" data-a="move">✥ Déplacer le point</button>`+(m==='move'?'<div class="adm-hint">Faites glisser le point orange à sa nouvelle position.</div>':'');
+  return`<div class="adm-row"><button class="bt${m==='shape'?' on':''}" data-a="shape">✏️ Modifier la forme</button><button class="bt${m==='drag'?' on':''}" data-a="drag">✥ Déplacer</button></div>`
+    +(m==='shape'?`<div class="adm-hint">Glissez les sommets blancs. Cliquez sur un point intermédiaire pour ajouter un sommet, clic droit sur un sommet pour le supprimer.${ADMIN_LIM.has(tbl)?' Limite très détaillée : l\'édition peut être lente.':''}</div>`
+      :m==='drag'?'<div class="adm-hint">Faites glisser l\'objet orange à sa nouvelle position.</div>':'');
+}
+const DRAW_LBL={pt:'📍 Placer le point sur la carte',ln:'〰️ Tracer la ligne sur la carte',pg:'⬠ Dessiner la surface sur la carte'};
+const DRAW_HINT={pt:'Cliquez sur la carte pour placer le point.',ln:'Cliquez pour poser les sommets ; cliquez à nouveau sur le dernier sommet pour terminer.',pg:'Cliquez pour poser les sommets ; cliquez sur le premier sommet pour fermer la surface.'};
+
+function renderAdm(){
+  const el=$('adm');$('admb').classList.toggle('on',ADM.admin);
+  if(!ADM.admin){el.classList.remove('on');el.innerHTML='';return}
+  el.classList.add('on');
+  let h=`<div class="adm-h"><b>Administration</b><small>${esc(ADM.session?.email||'')}</small><button class="bt" data-a="logout" title="Se déconnecter" style="padding:3px 8px">⏻</button></div><div class="adm-b">`;
+  h+=`<div class="adm-row"><button class="bt${ADM.mode==='edit'?' on':''}" data-a="mode-edit">✏️ Modifier</button><button class="bt${ADM.mode==='add'?' on':''}" data-a="mode-add">➕ Ajouter</button></div>`;
+  if(ADM.msg)h+=`<div class="adm-msg ${ADM.msg.t}">${esc(ADM.msg.m)}</div>`;
+  if(!ADM.mode)h+=`<div class="adm-hint"><b>Modifier</b> : cliquez ensuite sur un objet de la carte pour changer son nom, son type, sa forme ou sa position, ou le supprimer.<br><b>Ajouter</b> : choisissez la couche et le type, puis dessinez l'objet.</div>`;
+  if(ADM.mode==='edit'){
+    h+=`<label class="adm-chk"><input type="checkbox" data-a="showall"${ADM.showAll?' checked':''}> Afficher tous les points (sans masquage)</label>`;
+    const s=ADM.sel;
+    if(!s)h+=`<div class="adm-hint">Cliquez sur un objet de la carte : route, bâtiment, zone, cours d'eau, POI, localité, limite administrative…</div>`;
+    else if(s.loading)h+=`<div class="adm-hint">Chargement de l'objet…</div>`;
+    else h+=featForm(s.tbl,s,false)+geomButtons(s.tbl)
+      +`<div class="adm-row"><button class="bt" data-a="cancel">Annuler</button><button class="bt pr" data-a="save"${ADM.busy?' disabled':''}>Enregistrer</button></div>`
+      +`<button class="bt dg${ADM.delArm?' cf':''}" data-a="delete"${ADM.busy?' disabled':''}>${ADM.delArm?'Confirmer la suppression':'🗑 Supprimer cet objet'}</button>`;
+  }
+  if(ADM.mode==='add'&&ADM.add){
+    const a=ADM.add;
+    h+=`<label class="fi">Couche<select data-f="tbl">${tblOptions(a.tbl)}</select></label>`;
+    if(a.tbl){
+      h+=featForm(a.tbl,a,true);
+      const g=TBL_INFO[a.tbl].g;
+      if(a.drawing)h+=`<div class="adm-hint">${DRAW_HINT[g]}</div><button class="bt" data-a="cancel">Annuler le dessin</button>`;
+      else if(a.drawn)h+=geomButtons(a.tbl)+`<div class="adm-row"><button class="bt" data-a="cancel">Annuler</button><button class="bt pr" data-a="save"${ADM.busy?' disabled':''}>Enregistrer</button></div>`;
+      else h+=`<button class="bt pr" data-a="draw">${DRAW_LBL[g]}</button>`;
+    }
+  }
+  h+=`<div class="adm-sec"><span>Sécurité du compte</span><div class="adm-row"><button class="bt" data-a="pwd">🔑 Mot de passe</button><button class="bt${ADM.factorArm?' dg cf':''}" data-a="factor">${ADM.factorArm?'Confirmer le changement':'📱 Authentificateur'}</button></div>${ADM.factorArm?'<div class="adm-hint">Votre authentificateur actuel sera supprimé ; vous scannerez un nouveau QR code avec le nouvel appareil.</div>':''}</div>`;
+  el.innerHTML=h+'</div>';
+  el.querySelectorAll('[data-a]').forEach(b=>{const a=b.dataset.a;if(b.type==='checkbox')b.onchange=()=>admAction(a,b);else b.onclick=()=>admAction(a,b)});
+  const o=ADM.mode==='add'?ADM.add:ADM.sel;
+  el.querySelectorAll('[data-f]').forEach(inp=>{
+    const f=inp.dataset.f;
+    if(f==='name'||f==='typeTxt')inp.oninput=()=>{o[f]=inp.value};
+    else if(f==='type')inp.onchange=()=>{if(inp.value==='__autre')o.other=true;else{o.other=false;o.type=inp.value}renderAdm()};
+    else if(f==='tbl')inp.onchange=async()=>{clearEdit();map.pm&&map.pm.disableDraw();ADM.add={tbl:inp.value,type:'',name:''};ADM.msg=null;renderAdm();if(inp.value){await loadTypes(inp.value);renderAdm()}};
+  });
+}
+
+/* ═══════ IMAGERIE SATELLITE (sous le fond vectoriel) ═══════
+   - Google Satellite : Map Tiles API (2D Tiles) — clé API restreinte au domaine de KamerMap.
+   - Sentinel-2 sans nuages (EOX) : mosaïque annuelle, tuiles WMTS.
+   - Sentinel-2 à la demande : polygone + période → fonction Supabase « sentinel-image »
+     (Sentinel Hub Process API du Copernicus Data Space Ecosystem), image découpée et sans nuages. */
+const GOOGLE_KEY='';   // ← clé Google Maps Platform (Map Tiles API activée), restreinte aux référents HTTP de KamerMap
+const SH_FN=SB.replace('/rest/v1','/functions/v1/sentinel-image');
+const SAT={kind:'none',year:2025,layer:null,gAttr:'',gTimer:null};
+const SH={drawing:false,zone:null,geom:null,overlay:null,url:null,busy:false,msg:null,ok:false,opacity:1};
+const VEC_PANES=['pLU','pNA','pPA','pTA','pTfA','pWA'];
+
+/* ─── Fond image ─── */
+async function gSession(){
+  try{const c=JSON.parse(localStorage.getItem('km_gsess')||'null');if(c&&+c.expiry*1000>Date.now()+3600e3)return c.session}catch(e){}
+  const r=await fetch('https://tile.googleapis.com/v1/createSession?key='+encodeURIComponent(GOOGLE_KEY),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mapType:'satellite',language:'fr-FR',region:'CM'})});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(j.error?.message||('Google '+r.status));
+  try{localStorage.setItem('km_gsess',JSON.stringify(j))}catch(e){}
+  return j.session;
+}
+function setGoogleAttr(txt){
+  if(SAT.gAttr)map.attributionControl.removeAttribution(SAT.gAttr);
+  SAT.gAttr=txt?'<b>Google Maps</b> · '+esc(txt):'';
+  if(SAT.gAttr)map.attributionControl.addAttribution(SAT.gAttr);
+}
+async function gViewport(session){
+  const b=map.getBounds(),z=Math.min(map.getZoom(),22);
+  const q=new URLSearchParams({session,key:GOOGLE_KEY,zoom:z,north:b.getNorth(),south:b.getSouth(),east:b.getEast(),west:b.getWest()});
+  try{const r=await fetch('https://tile.googleapis.com/tile/v1/viewport?'+q);const j=await r.json();if(SAT.kind==='google')setGoogleAttr(j.copyright||'©Google')}catch(e){}
+}
+async function setSat(kind,year){
+  if(SAT.layer){map.removeLayer(SAT.layer);SAT.layer=null}
+  setGoogleAttr('');if(SAT.gTimer){map.off('moveend',SAT.gTimer);SAT.gTimer=null}
+  SAT.kind=kind;if(year)SAT.year=year;satMsg('');
+  if(kind==='google'){
+    if(!GOOGLE_KEY){satMsg('Clé API Google absente : renseignez GOOGLE_KEY dans index.html (Map Tiles API).',true);SAT.kind='none';syncSatRadios();return}
+    try{
+      const s=await gSession();
+      SAT.layer=L.tileLayer(`https://tile.googleapis.com/v1/2dtiles/{z}/{x}/{y}?session=${encodeURIComponent(s)}&key=${encodeURIComponent(GOOGLE_KEY)}`,{pane:'pSat',maxNativeZoom:20,maxZoom:22,tileSize:256}).addTo(map);
+      let t=null;SAT.gTimer=()=>{clearTimeout(t);t=setTimeout(()=>gViewport(s),400)};map.on('moveend',SAT.gTimer);gViewport(s);
+    }catch(e){satMsg('Google Satellite indisponible : '+e.message,true);SAT.kind='none';syncSatRadios();return}
+  }else if(kind==='eox'){
+    const y=SAT.year;
+    SAT.layer=L.tileLayer(`https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-${y}_3857/default/g/{z}/{y}/{x}.jpg`,{pane:'pSat',maxNativeZoom:14,maxZoom:22,
+      attribution:`Sentinel-2 cloudless - <a href="https://s2maps.eu">https://s2maps.eu</a> by EOX IT Services GmbH (Contains modified Copernicus Sentinel data ${y})`}).addTo(map);
+  }
+  const vo=$('vecOp');
+  if(vo){if(kind==='none')vo.value=100;else if(+vo.value>=95)vo.value=30;setVecOpacity(+vo.value/100)}
+  map.getContainer().style.background=kind==='none'?'#e8e4d8':'#1d2a1d';
+}
+function setVecOpacity(v){for(const p of VEC_PANES)map.getPane(p).style.opacity=v}
+function syncSatRadios(){document.querySelectorAll('input[name="satk"]').forEach(r=>r.checked=r.value===SAT.kind)}
+function satMsg(m,err){const e=$('satMsg');if(!e)return;e.style.display=m?'block':'none';e.className='adm-msg '+(err?'err':'ok');e.textContent=m}
+
+/* ─── Sentinel-2 à la demande ─── */
+function km2(geom){
+  let w=180,s=90,e=-180,n=-90;const walk=c=>{if(typeof c[0]==='number'){w=Math.min(w,c[0]);e=Math.max(e,c[0]);s=Math.min(s,c[1]);n=Math.max(n,c[1])}else c.forEach(walk)};
+  walk(geom.coordinates);const lat=(s+n)/2;return Math.round((e-w)*111.32*Math.cos(lat*Math.PI/180)*(n-s)*110.57);
+}
+function shSetZone(layer){
+  if(SH.zone)map.removeLayer(SH.zone);
+  SH.zone=layer;SH.geom=layer.toGeoJSON(7).geometry;
+  layer.setStyle&&layer.setStyle({color:'#7c3aed',weight:2,dashArray:'6,4',fill:false,interactive:false});
+  const a=km2(SH.geom);
+  shMsg(a>2500?`Zone de ${a} km² : trop grande (maximum 2 500 km²). Réduisez-la.`:`Zone définie : ${a} km².`,a>2500);
+}
+function shDraw(){
+  if(!map.pm){shMsg('Outil de dessin indisponible.',true);return}
+  SH.drawing=true;shMsg('Cliquez pour poser les sommets ; cliquez sur le premier sommet pour fermer la zone.',false);
+  map.pm.enableDraw('Polygon',{pathOptions:{color:'#7c3aed',weight:2,fillOpacity:.05,renderer:EDIT_R},templineStyle:{color:'#7c3aed'},hintlineStyle:{color:'#7c3aed',dashArray:'4,4'},continueDrawing:false,snappable:false});
+}
+function shView(){
+  const b=map.getBounds();
+  shSetZone(L.polygon([[b.getSouth(),b.getWest()],[b.getSouth(),b.getEast()],[b.getNorth(),b.getEast()],[b.getNorth(),b.getWest()]],{renderer:EDIT_R,pane:'pEdit'}).addTo(map));
+}
+function shMsg(m,err){SH.msg=m;SH.ok=!err;const e=$('shMsg');if(!e)return;e.style.display=m?'block':'none';e.className='adm-msg '+(err?'err':'ok');e.textContent=m}
+async function shRequest(){
+  if(SH.busy)return;
+  if(!SH.geom){shMsg('Définissez d\'abord une zone (dessin ou zone visible).',true);return}
+  const from=$('shFrom').value,to=$('shTo').value;
+  if(!from||!to){shMsg('Indiquez la période.',true);return}
+  SH.busy=true;$('shGo').disabled=true;shMsg('Calcul de l\'image en cours (quelques secondes)…',false);
+  try{
+    let tok=AK;if(ADM.session){try{tok=await token()}catch(e){}}
+    const r=await fetch(SH_FN,{method:'POST',headers:{'Content-Type':'application/json',apikey:AK,Authorization:'Bearer '+tok},
+      body:JSON.stringify({geometry:SH.geom,from,to,maxCloud:+$('shCloud').value,mode:$('shMode').value})});
+    if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(j.error||j.message||('Erreur '+r.status))}
+    const bb=(r.headers.get('x-bounds')||'').split(',').map(Number);
+    const blob=await r.blob();
+    if(SH.overlay)map.removeLayer(SH.overlay);if(SH.url)URL.revokeObjectURL(SH.url);
+    SH.url=URL.createObjectURL(blob);
+    SH.overlay=L.imageOverlay(SH.url,[[bb[1],bb[0]],[bb[3],bb[2]]],{pane:'pImg',opacity:+$('shOp').value/100,
+      attribution:'Contient des données Copernicus Sentinel modifiées ('+from.slice(0,4)+')'}).addTo(map);
+    const dl=$('shDl');dl.href=SH.url;dl.download=`sentinel2_${$('shMode').value}_${from}_${to}.png`;
+    $('shRes').style.display='block';
+    shMsg(`Image obtenue (${r.headers.get('x-size')||''} px) : pixel par pixel, l'acquisition la plus récente sans nuage entre le ${from} et le ${to}.`,false);
+    if(SAT.kind==='none'){$('vecOp').value=30;setVecOpacity(.3)}
+  }catch(e){shMsg('Échec : '+e.message,true)}
+  finally{SH.busy=false;$('shGo').disabled=false}
+}
+function shClear(){
+  if(SH.overlay)map.removeLayer(SH.overlay);if(SH.url)URL.revokeObjectURL(SH.url);
+  if(SH.zone)map.removeLayer(SH.zone);
+  SH.overlay=SH.url=SH.zone=SH.geom=null;$('shRes').style.display='none';shMsg('',false);
+  if(SAT.kind==='none'){$('vecOp').value=100;setVecOpacity(1)}
+}
+
+/* ─── Bloc « Imagerie satellite » du panneau des couches ─── */
+function satPanelHtml(){
+  const d=new Date(),iso=x=>x.toISOString().slice(0,10),past=new Date(d.getTime()-60*864e5);
+  const years=[2025,2024,2023,2022,2021,2020,2019,2018,2016].map(y=>`<option value="${y}"${y===SAT.year?' selected':''}>${y}</option>`).join('');
+  return `<div class="lg-h" data-g="img"><span class="lg-c" data-g="img">▶</span> Imagerie satellite</div>
+  <div class="lg-b" data-g="img"><div class="img-b">
+    <label class="rad"><input type="radio" name="satk" value="none" checked> Aucune (fond vectoriel seul)</label>
+    <label class="rad"><input type="radio" name="satk" value="google"> Google Satellite (le plus récent)</label>
+    <label class="rad"><input type="radio" name="satk" value="eox"> Sentinel-2 sans nuages (EOX)
+      <select id="eoxY" title="Année de la mosaïque">${years}</select></label>
+    <div class="adm-msg" id="satMsg" style="display:none"></div>
+    <label class="fi">Opacité des surfaces vectorielles<input type="range" id="vecOp" min="0" max="100" value="100"></label>
+    <div class="lsep" style="padding-left:0">Image Sentinel-2 à la demande</div>
+    <div class="img-hint">Zone ≤ 2 500 km², période ≤ 120 jours. Pixel par pixel : acquisition la plus récente sans nuage (10 m).</div>
+    <div class="adm-row"><button class="bt" id="shDraw">⬠ Dessiner la zone</button><button class="bt" id="shView">▭ Zone visible</button></div>
+    <div class="adm-row"><label class="fi" style="flex:1">Du<input type="date" id="shFrom" value="${iso(past)}"></label><label class="fi" style="flex:1">Au<input type="date" id="shTo" value="${iso(d)}"></label></div>
+    <div class="adm-row"><label class="fi" style="flex:1">Rendu<select id="shMode"><option value="truecolor">Couleurs naturelles</option><option value="falsecolor">Fausses couleurs (IR)</option><option value="ndvi">NDVI (végétation)</option></select></label>
+</div>
+    <label class="fi">Couverture nuageuse max. des scènes : <span id="shCv">60</span> %<input type="range" id="shCloud" min="0" max="100" value="60"></label>
+    <button class="bt pr" id="shGo">🛰 Obtenir l'image</button>
+    <div class="adm-msg" id="shMsg" style="display:none"></div>
+    <div id="shRes" style="display:none">
+      <label class="fi">Opacité de l'image<input type="range" id="shOp" min="0" max="100" value="100"></label>
+      <div class="adm-row"><a class="bt" id="shDl" style="text-align:center;text-decoration:none">⬇ Télécharger (PNG)</a><button class="bt dg" id="shClr">✕ Retirer</button></div>
+    </div>
+  </div></div>`;
+}
+function bindSatPanel(){
+  document.querySelectorAll('input[name="satk"]').forEach(r=>r.onchange=()=>{if(r.checked)setSat(r.value)});
+  $('eoxY').onchange=e=>{SAT.year=+e.target.value;if(SAT.kind==='eox')setSat('eox')};
+  $('vecOp').oninput=e=>setVecOpacity(+e.target.value/100);
+  $('shDraw').onclick=shDraw;$('shView').onclick=shView;$('shGo').onclick=shRequest;$('shClr').onclick=shClear;
+  $('shCloud').oninput=e=>$('shCv').textContent=e.target.value;
+  $('shOp').oninput=e=>{if(SH.overlay)SH.overlay.setOpacity(+e.target.value/100)};
+}
+
+/* ═══════ INIT ═══════ */
+async function init(){
+  for(const k in CFG){if(CFG[k].tile)initTL(k);if(CFG[k].st)initST(k)}
+  buildPanel();
+  await Promise.race([refresh(),new Promise(r=>setTimeout(r,6000))]);
+  document.getElementById('lo').classList.add('h');
+  setTimeout(()=>document.getElementById('lo').remove(),600);
+  map.fire('moveend');
+  admRestore();
+}
+init();
+</script>
+</body>
+</html>
