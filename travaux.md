@@ -318,6 +318,43 @@ Les chefferies affichent un emoji 🏛️ au lieu d'un cercle + label orange bol
 - Test web (anglais) : aucun texte français restant à l'écran hormis les noms et les données saisies ; aller-retour FR → EN → FR vérifié.
 - Pour ajouter un texte : l'écrire en français dans le code (mobile : l'entourer de `tr()` ou `trf()`), l'ajouter avec sa traduction dans `fr_en.py`, puis lancer `build.py`.
 
+## v9 — Recherche par arrondissement, GNSS, itinéraires et guidage, achats hors ligne, nouvelle interface (15/12/2026)
+
+### Base de données
+- **Recherche** : fonction `km_search(q, near_lon, near_lat, lim)` — localités, POI, lieux de culte, adresses, rues et unités administratives, insensible aux accents (`km_norm` = unaccent + minuscules, index trigrammes). Chaque résultat porte son **arrondissement**, son département et sa région (table `km_admin_lookup`, géométries rendues valides). Classement : nom exact, puis début de nom, puis importance (ville > village > POI), puis proximité de l'utilisateur. `km_where(lon, lat)` donne l'arrondissement d'un point.
+- **Graphe routier** (schéma `km_rt`, pgRouting 3.4) : le réseau `road_cameroun` découpé aux intersections (sommets partagés), soit 649 119 tronçons et 530 015 nœuds. Coûts en secondes : voiture selon le type, la vitesse limite, l'état (mauvais ×0,7, très mauvais ×0,5, en travaux ×0,6, impraticable exclu) et le revêtement ; sens unique respecté ; à pied 4,7 km/h (autoroutes exclues).
+- `km_route(lon1, lat1, lon2, lat2, mode)` : Dijkstra bidirectionnel dans l'emprise du trajet (réseau principal + environs du départ et de l'arrivée au-delà de 40 km), étapes de guidage (manœuvre, rue, distance, durée). Mesures : trajet urbain à Yaoundé < 1 s ; Yaoundé → Douala (242 km) ≈ 7 s.
+- **Mise à jour du graphe** après des modifications de routes : relancer la construction (tables `km_rt.vc`, `km_rt.edges`, `km_rt.nodes`) — voir la procédure ci-dessous.
+- **Achats hors ligne** : les 360 arrondissements sont téléchargeables. Yaoundé I gratuit ; 1 000 FCFA pour Yaoundé II–VII et Douala I–VI ; 500 FCFA ailleurs (colonne `km_offline_areas.price_xaf`, modifiable). Licence par téléphone (`km_licences`, empreinte SHA-256 du jeton secret de l'appareil), paiements (`km_payments`). Les fonctions de téléchargement `km_offline_layer/points/admin` exigent désormais le jeton pour une zone payante (erreur `KM_ACHAT_REQUIS`). Restauration d'un achat sur un nouveau téléphone par sa référence `KM-…` (3 transferts au plus).
+- **Edge Function `kamermap-pay`** (Flutterwave Standard) : `init` (lien de paiement — Mobile Money MTN/Orange, carte, USSD, virement), `return` (page de retour bilingue + vérification), `status`, `webhook`. Le montant est lu en base et chaque paiement est revérifié auprès de l'API Flutterwave avant d'ouvrir l'accès.
+
+### Configuration Flutterwave (à faire une fois)
+1. Supabase > Edge Functions > Secrets : `FLW_SECRET_KEY` (clé secrète FLWSECK-…), `FLW_WEBHOOK_HASH` (un mot secret de votre choix), facultatif `FLW_DEFAULT_EMAIL` (e-mail de l'entreprise, utilisé si le client n'en donne pas).
+2. Flutterwave > Settings > Webhooks : URL `https://auqdkvyrlryfffcncwha.supabase.co/functions/v1/kamermap-pay?action=webhook`, « Secret hash » = la même valeur que `FLW_WEBHOOK_HASH`.
+3. Flutterwave > Settings > Business preferences : décocher « Enable Dashboard Payment Options » pour que la liste des moyens de paiement envoyée par KamerMap soit appliquée.
+4. Tester d'abord avec les clés de test (FLWSECK_TEST-…), puis passer aux clés de production.
+La clé publique (FLWPUBK-…) n'est pas utilisée : avec le flux « Standard », tout passe par le serveur.
+
+### Web (index.html)
+- Recherche serveur : arrondissement et département sous chaque résultat, distance, bouton « Itinéraire ».
+- GNSS : suivi continu, point pulsé, cône de direction, **cercle de précision** en mètres, pastille de qualité (± m) ; suivi automatique interrompu au moindre glissement, bouton pour recentrer.
+- Itinéraire : panneau départ / destination (recherche, « Ma position », choix sur la carte), voiture / à pied, inversion, résumé (durée, distance, heure d'arrivée), feuille de route ; clic droit (appui long sur mobile) sur la carte : arrondissement du point, « Itinéraire vers ici » / « Partir d'ici ».
+- Guidage : bandeau de manœuvre (distance, rue, manœuvre suivante), barre d'arrivée (temps restant, distance, heure), annonces vocales FR/EN (synthèse du navigateur), recalcul automatique hors itinéraire, écran maintenu allumé.
+- Design : verre dépoli, ombres douces, vert KamerMap, animations courtes (apparitions, tracé de l'itinéraire, repères), respect de « réduire les animations ».
+
+### Mobile (Flutter)
+- Mêmes fonctions : `nav.dart` (GNSS, itinéraire, guidage, voix `flutter_tts`, écran allumé `wakelock_plus`), `route_ui.dart`, `glass.dart`, `search.dart` (km_search), `offline_sheet.dart` (liste des 360 arrondissements, achat, restauration).
+- Paiement : la page Flutterwave s'ouvre dans le navigateur ; au retour (lien `kamermap://pay-callback` ou retour manuel), l'application revérifie le paiement.
+
+### Reconstruction du graphe routier (après modification des routes)
+```sql
+TRUNCATE km_rt.vc, km_rt.vc_done, km_rt.edges, km_rt.e_done; DROP TABLE km_rt.nodes;
+-- par lots (limite de 2 min par requête) :
+SELECT km_rt.vc_chunk(1,30000); SELECT km_rt.vc_chunk(30001,60000); -- … jusqu'au dernier id
+SELECT km_rt.edge_chunk(1,15000); -- … idem
+-- puis recréer km_rt.nodes (voir la migration km_routing_tables / la requête de création des nœuds)
+```
+
 ## 4. Points à tester / améliorer (prochaines sessions)
 
 ### Performance
