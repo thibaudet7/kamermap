@@ -1667,12 +1667,35 @@ function searchNear(){
   if(map.getZoom()>=10){const c=map.getCenter();return{near_lon:c.lng,near_lat:c.lat}}
   return{};
 }
+function kmNorm(s){return s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[-'']/g,' ').replace(/\s+/g,' ').trim()}
+function kmRank(results,query){
+  if(!query||!results.length)return results;
+  const q=kmNorm(query),qw=q.split(' ').filter(Boolean);
+  return results.map(r=>{
+    const n=kmNorm(r.name||'');
+    let s=0;
+    if(n===q)s+=100;
+    else if(n.startsWith(q))s+=60;
+    else{
+      const words=n.split(' ');
+      if(words.some(w=>w===q))s+=50;
+      else if(words.some(w=>w.startsWith(q)))s+=40;
+      else if(qw.length>1&&qw.every(qp=>words.some(w=>w.startsWith(qp))))s+=35;
+      else if(qw.some(qp=>words.some(w=>w.startsWith(qp))))s+=20;
+      else if(n.includes(q))s+=10;
+    }
+    if(r.src==='region'||r.src==='dept'||r.src==='arrond')s+=5;
+    else if(r.type==='city'||r.type==='town')s+=4;
+    else if(r.type==='village')s+=2;
+    return{r,s};
+  }).sort((a,b)=>b.s-a.s).map(x=>x.r);
+}
 async function kmSearch(v,lim){
   try{const r=await rpc('km_search',{q:v,lim:lim||15,...searchNear()});return Array.isArray(r)?r:[]}catch(e){return null}
 }
 async function doSearch(v){
   const id=++_sreq;sre.innerHTML='<div class="sr-l"><i></i><i></i><i></i></div>';sre.classList.add('on');
-  const R=await kmSearch(v,15);if(id!==_sreq)return;
+  const raw=await kmSearch(v,30);if(id!==_sreq)return;const R=raw?kmRank(raw,v).slice(0,15):null;
   if(R===null){sre.innerHTML='<div class="sr-e">Recherche indisponible (connexion ?).</div>';return}
   if(!R.length){sre.innerHTML='<div class="sr-e">Aucun résultat</div>';sre.classList.add('on');return}
   sre.innerHTML=R.map((r,i)=>`<div class="sr" data-i="${i}" style="--d:${i*18}ms"><div class="sr-i">${semR(r)}</div><div class="sr-t"><div class="sr-n" data-nt>${esc(r.name||'—')}</div><div class="sr-m"><span>${esc(typeLabel(r))}</span>${whereHtml(r)}</div></div>${r.dist_m!=null&&r.dist_m<200000?`<div class="sr-d" data-nt>${fmtDist(r.dist_m)}</div>`:''}<button class="sr-go" title="Itinéraire" data-go="${i}">${ICO.route}</button></div>`).join('');
@@ -1848,7 +1871,7 @@ function rtRender(){
   p.querySelectorAll('[data-clr]').forEach(b=>b.onclick=()=>{RT[b.dataset.clr]=null;RT.res=null;RT.steps=null;RT.err=null;rtClearMap();rtRender();const i=p.querySelector('#rt-'+b.dataset.clr);i&&i.focus()});
   p.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{RT.pick=RT.pick===b.dataset.pick?null:b.dataset.pick;document.body.classList.toggle('rt-pick',!!RT.pick);rtRender()});
   p.querySelectorAll('.rt-in input').forEach(inp=>{
-    let t;inp.oninput=()=>{clearTimeout(t);const v=inp.value.trim();t=setTimeout(()=>rtSuggest(inp.dataset.k,v),220)};
+    let t;inp.oninput=()=>{clearTimeout(t);const v=inp.value.trim();t=setTimeout(()=>rtSuggest(inp.dataset.k,v),150)};
     inp.onfocus=()=>{inp.select();rtSuggest(inp.dataset.k,inp.value.trim()===T('Ma position')?'':inp.value.trim())};
     inp.onkeydown=e=>{if(e.key==='Escape')inp.blur();if(e.key==='Enter'){const f=p.querySelector(`#rt-dd-${inp.dataset.k} .sr`);f&&f.click()}};
     inp.onblur=()=>setTimeout(()=>{const d=p.querySelector('#rt-dd-'+inp.dataset.k);d&&d.classList.remove('on')},180);
@@ -1863,7 +1886,7 @@ async function rtSuggest(k,v){
   if(k==='from'||!RT.from||!RT.from.me)opts.push({me:true});
   opts.push({pick:true});
   let R=[];
-  if(v.length>=2){dd.innerHTML='<div class="sr-l"><i></i><i></i></div>';dd.classList.add('on');R=(await kmSearch(v,8))||[]}
+  if(v.length>=1){dd.innerHTML='<div class="sr-l"><i></i><i></i></div>';dd.classList.add('on');const raw=await kmSearch(v,25);R=raw?kmRank(raw,v).slice(0,10):[]}
   if(document.activeElement!==document.getElementById('rt-'+k))return;
   const items=[...opts.map(o=>o.me?`<div class="sr" data-o="me"><div class="sr-i me">${ICO.me}</div><div class="sr-t"><div class="sr-n">Ma position</div><div class="sr-m"><span>Position GNSS de l'appareil</span></div></div></div>`:`<div class="sr" data-o="pick"><div class="sr-i">${ICO.target}</div><div class="sr-t"><div class="sr-n">Choisir sur la carte</div></div></div>`),
     ...R.map((r,i)=>`<div class="sr" data-r="${i}"><div class="sr-i">${semR(r)}</div><div class="sr-t"><div class="sr-n" data-nt>${esc(r.name)}</div><div class="sr-m"><span>${esc(typeLabel(r))}</span>${whereHtml(r)}</div></div></div>`)];
